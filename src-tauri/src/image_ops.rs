@@ -25,6 +25,16 @@ fn clamp_f32(value: f32, low: f32, high: f32) -> f32 {
     value.max(low).min(high)
 }
 
+/// Remap `[black, white]` onto `[0, 255]` (standard Levels black/white points).
+fn apply_levels(values: &mut [f32], black: f64, white: f64) {
+    let low = clamp(black, 0.0, 254.0) as f32;
+    let high = clamp(white, low as f64 + 1.0, 255.0) as f32;
+    let span = (high - low).max(1.0);
+    for value in values {
+        *value = clamp_f32((*value - low) / span * 255.0, 0.0, 255.0);
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Loading
 
@@ -66,12 +76,7 @@ pub fn load_image(path: &Path, cache: &Path) -> Result<(LoadedImage, CleanResult
     let (width, height) = rgb.dimensions();
     let gray = luma_from_rgb(&rgb);
     let detected_invert = detect_inverted_ink(&gray, width, height);
-    let auto_blur = clamp(
-        (width.min(height) as f64) * 0.0065,
-        2.5,
-        18.0,
-    );
-    let auto_blur = (auto_blur * 10.0).round() / 10.0;
+    let auto_blur = estimate_stroke_thickness(&gray, width, height, detected_invert);
 
     let loaded = LoadedImage {
         gray,
@@ -97,6 +102,7 @@ pub fn load_image(path: &Path, cache: &Path) -> Result<(LoadedImage, CleanResult
         100.0,
         loaded.detected_invert,
         true,
+        None,
         cache,
     )?;
 
@@ -350,6 +356,97 @@ pub fn detect_inverted_ink(gray: &[u8], width: u32, height: u32) -> bool {
     median < 104.0 && upper < 172.0
 }
 
+/// 1D squared Euclidean distance transform (Felzenszwalb & Huttenlocher).
+fn edt_1d(f: &[f64], n: usize, d: &mut [f64], v: &mut [i32], z: &mut [f64]) {
+    let mut k: i32 = 0;
+    v[0] = 0;
+    z[0] = f64::NEG_INFINITY;
+    z[1] = f64::INFINITY;
+    for q in 1..n {
+        let value = |index: i32| -> f64 {
+            let index = index as usize;
+            f[index] + (index * index) as f64
+        };
+        let mut s = (value(q as i32) - value(v[k as usize]))
+            / (2.0 * q as f64 - 2.0 * v[k as usize] as f64);
+        while s <= z[k as usize] {
+            k -= 1;
+            s = (value(q as i32) - value(v[k as usize]))
+                / (2.0 * q as f64 - 2.0 * v[k as usize] as f64);
+        }
+        k += 1;
+        v[k as usize] = q as i32;
+        z[k as usize] = s;
+        z[(k + 1) as usize] = f64::INFINITY;
+    }
+    k = 0;
+    for q in 0..n {
+        while z[(k + 1) as usize] < q as f64 {
+            k += 1;
+        }
+        let delta = q as f64 - v[k as usize] as f64;
+        d[q] = delta * delta + f[v[k as usize] as usize];
+    }
+}
+
+/// Estimate the thickest stroke width (in working pixels) from the ink mask.
+fn estimate_stroke_thickness(gray: &[u8], width: u32, height: u32, invert: bool) -> f64 {
+    let w = width as usize;
+    let h = height as usize;
+    if w < 3 || h < 3 {
+        return 1.0;
+    }
+    let far = 1e20f64;
+    let mut working: Vec<u8> = Vec::with_capacity(gray.len());
+    for &value in gray {
+        working.push(if invert { 255 - value } else { value });
+    }
+    let threshold = otsu_threshold(&working) as u8;
+    let mut grid = vec![far; working.len()];
+    let mut has_ink = false;
+    for (index, &value) in working.iter().enumerate() {
+        if value < threshold {
+            has_ink = true;
+        } else {
+            grid[index] = 0.0;
+        }
+    }
+    if !has_ink {
+        return 1.0;
+    }
+
+    let max_len = w.max(h);
+    let mut f = vec![0f64; max_len];
+    let mut d = vec![0f64; max_len];
+    let mut v = vec![0i32; max_len];
+    let mut z = vec![0f64; max_len + 1];
+
+    for y in 0..h {
+        let row = y * w;
+        f[..w].copy_from_slice(&grid[row..row + w]);
+        edt_1d(&f[..w], w, &mut d[..w], &mut v[..w], &mut z[..w + 1]);
+        grid[row..row + w].copy_from_slice(&d[..w]);
+    }
+    for x in 0..w {
+        for y in 0..h {
+            f[y] = grid[y * w + x];
+        }
+        edt_1d(&f[..h], h, &mut d[..h], &mut v[..h], &mut z[..h + 1]);
+        for y in 0..h {
+            grid[y * w + x] = d[y];
+        }
+    }
+
+    let mut max_sq = 0.0f64;
+    for (index, &value) in working.iter().enumerate() {
+        if value < threshold && grid[index] > max_sq {
+            max_sq = grid[index];
+        }
+    }
+    let thickness = (max_sq.sqrt() * 2.0).round();
+    clamp(thickness, 1.0, 100.0)
+}
+
 fn gaussian_kernel(sigma: f32) -> (Vec<f32>, i32) {
     let radius = ((sigma * 3.2).ceil() as i32).max(1);
     let denominator = 2.0 * sigma * sigma;
@@ -467,7 +564,8 @@ pub fn clean_gray(
     strength: f64,
     invert: bool,
     smart_background: bool,
-) -> (Vec<u8>, u8, f64) {
+    levels: Option<(f64, f64)>,
+) -> (Vec<u8>, u8, f64, (u8, u8)) {
     let width_usize = width as usize;
     let height_usize = height as usize;
     let mut working: Vec<f32> = Vec::with_capacity(gray.len());
@@ -478,8 +576,9 @@ pub fn clean_gray(
 
     let alpha = (clamp(strength, 0.0, 100.0) / 100.0) as f32;
     let radius = blur_radius.max(0.0);
+    let mut applied_levels: (u8, u8) = (0, 255);
 
-    let cleaned_float = if radius < 0.65 || alpha <= 0.001 {
+    let mut cleaned_float = if radius < 0.65 || alpha <= 0.001 {
         working
     } else {
         let background = paper_background(
@@ -499,21 +598,34 @@ pub fn clean_gray(
             cleaned[index] = working[index] * (1.0 - alpha) + divided * alpha;
         }
 
-        let mut bytes = vec![0u8; cleaned.len()];
-        for (index, value) in cleaned.iter().enumerate() {
-            bytes[index] = clamp_f32(*value, 0.0, 255.0) as u8;
-        }
-        let hist = histogram(&bytes);
-        let total = bytes.len() as u64;
-        let paper = percentile(&hist, total, 0.97);
-        if paper > 195.0 && paper < 254.5 {
-            let factor = 255.0 / paper as f32;
-            for value in &mut cleaned {
-                *value = clamp_f32(*value * factor, 0.0, 255.0);
+        // Auto mode: read the black/white points, trim 20% off each end,
+        // then use that segment as the final levels.
+        if levels.is_none() {
+            let mut bytes = vec![0u8; cleaned.len()];
+            for (index, value) in cleaned.iter().enumerate() {
+                bytes[index] = clamp_f32(*value, 0.0, 255.0) as u8;
             }
+            let hist = histogram(&bytes);
+            let total = bytes.len() as u64;
+            let auto_black = percentile(&hist, total, 0.01);
+            let auto_white = percentile(&hist, total, 0.97);
+            let span = (auto_white - auto_black).max(1.0);
+            let trim = (span * 0.2).round();
+            let low = (auto_black + trim).round().clamp(0.0, 254.0);
+            let high = (auto_white - trim).round().clamp(low + 1.0, 255.0);
+            apply_levels(&mut cleaned, low, high);
+            applied_levels = (low as u8, high as u8);
         }
         cleaned
     };
+
+    // Manual levels: remap [black, white] onto [0, 255].
+    if let Some((black, white)) = levels {
+        apply_levels(&mut cleaned_float, black, white);
+        let low = clamp(black, 0.0, 254.0).round() as u8;
+        let high = clamp(white, low as f64 + 1.0, 255.0).round() as u8;
+        applied_levels = (low, high);
+    }
 
     let mut cleaned_bytes = vec![0u8; cleaned_float.len()];
     for (index, value) in cleaned_float.iter().enumerate() {
@@ -525,7 +637,7 @@ pub fn clean_gray(
         .filter(|value| **value < threshold)
         .count();
     let coverage = ink as f64 / cleaned_bytes.len().max(1) as f64;
-    (cleaned_bytes, threshold, coverage)
+    (cleaned_bytes, threshold, coverage, applied_levels)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -537,10 +649,11 @@ pub fn run_clean(
     strength: f64,
     invert: bool,
     smart_background: bool,
+    levels: Option<(f64, f64)>,
     cache: &Path,
 ) -> Result<CleanResult, AppError> {
     let started = Instant::now();
-    let (cleaned, threshold, coverage) = clean_gray(
+    let (cleaned, threshold, coverage, levels_applied) = clean_gray(
         gray,
         width,
         height,
@@ -548,6 +661,7 @@ pub fn run_clean(
         strength,
         invert,
         smart_background,
+        levels,
     );
     let preview = new_preview_path(cache, "clean");
     save_gray_preview(&cleaned, width, height, &preview)?;
@@ -559,6 +673,7 @@ pub fn run_clean(
         coverage,
         preview,
         elapsed_ms: started.elapsed().as_millis() as u64,
+        levels: levels_applied,
     })
 }
 

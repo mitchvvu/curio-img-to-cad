@@ -70,6 +70,7 @@ pub struct CleanResult {
     pub coverage: f64,
     pub preview: PathBuf,
     pub elapsed_ms: u64,
+    pub levels: (u8, u8),
 }
 
 #[derive(Debug, Clone)]
@@ -114,6 +115,8 @@ pub struct LoadPayload {
     pub output_width_mm: f64,
     pub original_size: [u32; 2],
     pub working_size: [u32; 2],
+    pub levels_black: u8,
+    pub levels_white: u8,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -125,6 +128,8 @@ pub struct CleanPayload {
     pub elapsed_ms: u64,
     pub width: u32,
     pub height: u32,
+    pub levels_black: u8,
+    pub levels_white: u8,
 }
 
 #[derive(Debug, Serialize, Clone)]

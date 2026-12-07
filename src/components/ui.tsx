@@ -1,8 +1,10 @@
 import {
   useEffect,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
@@ -101,6 +103,7 @@ export function Slider({
   unit = "",
   hint,
   disabled,
+  readOnly,
   onChange,
 }: {
   label: string;
@@ -112,12 +115,17 @@ export function Slider({
   unit?: string;
   hint?: string;
   disabled?: boolean;
+  readOnly?: boolean;
   onChange: (value: number) => void;
 }) {
   const percent = max > min ? ((value - min) / (max - min)) * 100 : 0;
   const style = { "--pct": `${Math.min(100, Math.max(0, percent))}%` } as CSSProperties;
   return (
-    <div className={`field ${disabled ? "is-disabled" : ""}`}>
+    <div
+      className={`field ${disabled ? "is-disabled" : ""} ${
+        readOnly ? "is-readonly" : ""
+      }`}
+    >
       <div className="field-head">
         <span className="field-label">{label}</span>
         <span className="field-value">
@@ -133,8 +141,123 @@ export function Slider({
         value={value}
         disabled={disabled}
         style={style}
-        onChange={(event) => onChange(Number(event.target.value))}
+        onChange={(event) => {
+          if (readOnly) return;
+          onChange(Number(event.target.value));
+        }}
       />
+      {hint ? <p className="field-hint">{hint}</p> : null}
+    </div>
+  );
+}
+
+export function LevelsSlider({
+  label,
+  black,
+  white,
+  min = 0,
+  max = 255,
+  hint,
+  disabled,
+  readOnly,
+  onChange,
+}: {
+  label: string;
+  black: number;
+  white: number;
+  min?: number;
+  max?: number;
+  hint?: string;
+  disabled?: boolean;
+  readOnly?: boolean;
+  onChange: (black: number, white: number) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const dragging = useRef<"black" | "white" | null>(null);
+  const interactive = !disabled && !readOnly;
+  const latest = useRef({ black, white, min, max, onChange });
+  latest.current = { black, white, min, max, onChange };
+
+  useEffect(() => {
+    if (!interactive) return;
+    const valueAt = (clientX: number) => {
+      const el = trackRef.current;
+      const { min: low, max: high } = latest.current;
+      if (!el) return low;
+      const rect = el.getBoundingClientRect();
+      const ratio = rect.width > 0 ? (clientX - rect.left) / rect.width : 0;
+      const clamped = Math.min(1, Math.max(0, ratio));
+      return Math.round(low + clamped * (high - low));
+    };
+    const handleMove = (event: PointerEvent) => {
+      const kind = dragging.current;
+      if (!kind) return;
+      const current = latest.current;
+      const value = valueAt(event.clientX);
+      if (kind === "black") {
+        current.onChange(Math.min(value, current.white - 1), current.white);
+      } else {
+        current.onChange(current.black, Math.max(value, current.black + 1));
+      }
+    };
+    const handleUp = () => {
+      dragging.current = null;
+    };
+    window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    return () => {
+      window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+    };
+  }, [interactive]);
+
+  const percent = (value: number) =>
+    max > min ? ((value - min) / (max - min)) * 100 : 0;
+  const startDrag =
+    (kind: "black" | "white") => (event: ReactPointerEvent<HTMLButtonElement>) => {
+      if (!interactive) return;
+      event.preventDefault();
+      dragging.current = kind;
+    };
+
+  return (
+    <div
+      className={`field levels ${disabled ? "is-disabled" : ""} ${
+        readOnly ? "is-readonly" : ""
+      }`}
+    >
+      <div className="field-head">
+        <span className="field-label">{label}</span>
+        <span className="field-value">
+          {Math.round(black)} – {Math.round(white)}
+        </span>
+      </div>
+      <div className="levels-track" ref={trackRef}>
+        <span className="levels-frame" />
+        <span
+          className="levels-selected"
+          style={{
+            left: `${percent(black)}%`,
+            right: `${100 - percent(white)}%`,
+          }}
+        />
+        <button
+          type="button"
+          className="levels-handle is-black"
+          style={{ left: `${percent(black)}%` }}
+          disabled={disabled}
+          aria-label={`${label} black`}
+          onPointerDown={startDrag("black")}
+        />
+        <button
+          type="button"
+          className="levels-handle is-white"
+          style={{ left: `${percent(white)}%` }}
+          disabled={disabled}
+          aria-label={`${label} white`}
+          onPointerDown={startDrag("white")}
+        />
+      </div>
       {hint ? <p className="field-hint">{hint}</p> : null}
     </div>
   );

@@ -78,6 +78,8 @@ async fn load_image(path: String, state: tauri::State<'_, AppState>) -> Result<L
             output_width_mm: output_width,
             original_size: [loaded.original_size.0, loaded.original_size.1],
             working_size: [loaded.width, loaded.height],
+            levels_black: clean.levels.0,
+            levels_white: clean.levels.1,
         };
         let mut guard = session.lock().map_err(|_| lock_error())?;
         guard.loaded = Some(loaded);
@@ -94,12 +96,23 @@ async fn clean_image(
     blur: f64,
     strength: f64,
     invert: bool,
-    smart: bool,
+    mode: String,
+    fill: bool,
+    black_point: f64,
+    white_point: f64,
     state: tauri::State<'_, AppState>,
 ) -> Result<CleanPayload, String> {
     let cache = state.cache_dir.clone();
     let session = state.session.clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<CleanPayload, String> {
+        let manual = mode.eq_ignore_ascii_case("manual");
+        let levels = if manual {
+            let low = black_point.clamp(0.0, 254.0);
+            let high = white_point.clamp(low + 1.0, 255.0);
+            Some((low, high))
+        } else {
+            None
+        };
         let mut guard = session.lock().map_err(|_| lock_error())?;
         let clean = {
             let loaded = guard
@@ -113,7 +126,8 @@ async fn clean_image(
                 blur,
                 strength,
                 invert,
-                smart,
+                fill,
+                levels,
                 &cache,
             )
             .map_err(|error| error.payload())?
@@ -125,6 +139,8 @@ async fn clean_image(
             elapsed_ms: clean.elapsed_ms,
             width: clean.width,
             height: clean.height,
+            levels_black: clean.levels.0,
+            levels_white: clean.levels.1,
         };
         guard.cleaned = Some(clean);
         Ok(payload)

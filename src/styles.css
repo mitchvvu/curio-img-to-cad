@@ -1211,6 +1211,11 @@ select {
   opacity: 0.55;
 }
 
+.field.is-readonly input[type="range"] {
+  pointer-events: none;
+  cursor: default;
+}
+
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
@@ -1245,6 +1250,67 @@ input[type="range"]::-webkit-slider-thumb:hover {
 input[type="range"]:disabled {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.levels {
+  gap: 8px;
+}
+
+.levels-track {
+  position: relative;
+  height: 22px;
+  margin: 2px 0;
+  user-select: none;
+  touch-action: none;
+}
+
+.levels-frame {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(to right, #101014, #f5f5f7);
+  border: 1px solid var(--border);
+}
+
+.levels-selected {
+  position: absolute;
+  top: 50%;
+  height: 6px;
+  transform: translateY(-50%);
+  background: var(--accent-soft);
+  border-top: 1px solid var(--accent-border);
+  border-bottom: 1px solid var(--accent-border);
+  pointer-events: none;
+}
+
+.levels-handle {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 18px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border-radius: 4px;
+  border: 2px solid var(--accent);
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
+  cursor: ew-resize;
+}
+
+.levels-handle.is-black {
+  background: #17171b;
+}
+
+.levels-handle:disabled {
+  cursor: not-allowed;
+}
+
+.levels.is-readonly .levels-handle {
+  cursor: default;
 }
 
 .toggle-row {

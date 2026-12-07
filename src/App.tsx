@@ -35,12 +35,14 @@ const THEME_KEY = "curio.theme";
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "jfif", "webp", "bmp", "tif", "tiff"];
 
 const DEFAULT_PARAMS: Params = {
-  blur: 8,
-  strength: 100,
+  blur: 30,
   invert: false,
-  smart: true,
+  cleanMode: "auto",
+  fill: true,
+  blackPoint: 0,
+  whitePoint: 255,
   detail: 68,
-  mode: "centerline",
+  mode: "outline",
   autoThreshold: true,
   threshold: 160,
   outputWidth: 100,
@@ -82,13 +84,12 @@ type ResizeDirection =
   | "SouthWest"
   | "West";
 
-function cleanKey(values: {
-  blur: number;
-  strength: number;
-  invert: boolean;
-  smart: boolean;
-}): string {
-  return `${values.blur}|${values.strength}|${values.invert}|${values.smart}`;
+function cleanKey(values: CleanRequest): string {
+  const levels =
+    values.mode === "auto"
+      ? "auto"
+      : `${values.blackPoint}|${values.whitePoint}`;
+  return `${values.blur}|${values.strength}|${values.invert}|${values.mode}|${values.fill}|${levels}`;
 }
 
 function initialThemeMode(): ThemeMode {
@@ -205,6 +206,14 @@ function AppShell({
   const effectiveThreshold = params.autoThreshold
     ? clean?.autoThreshold ?? params.threshold
     : params.threshold;
+
+  const effectiveBlur =
+    params.cleanMode === "auto" ? loaded?.autoBlur ?? params.blur : params.blur;
+
+  const effectiveInvert =
+    params.cleanMode === "auto"
+      ? loaded?.detectedInvert ?? params.invert
+      : params.invert;
 
   const vectorStale = Boolean(
     vector &&
@@ -340,6 +349,11 @@ function AppShell({
         lastCleanKeyRef.current = cleanKey(request);
         setClean(result);
         setCleanToken((value) => value + 1);
+        setParams((current) => ({
+          ...current,
+          blackPoint: result.levelsBlack,
+          whitePoint: result.levelsWhite,
+        }));
         setStatus({ key: "status.cleaned", vars: { ms: result.elapsedMs } });
         setView((current) =>
           current === "original" || current === "vector" ? "clean" : current,
@@ -362,10 +376,13 @@ function AppShell({
   useEffect(() => {
     if (!loaded) return;
     const request: CleanRequest = {
-      blur: params.blur,
-      strength: params.strength,
-      invert: params.invert,
-      smart: params.smart,
+      blur: effectiveBlur,
+      strength: 100,
+      invert: effectiveInvert,
+      mode: params.cleanMode,
+      fill: params.cleanMode === "auto" ? true : params.fill,
+      blackPoint: params.blackPoint,
+      whitePoint: params.whitePoint,
     };
     if (cleanKey(request) === lastCleanKeyRef.current) return;
     if (busyRef.current) {
@@ -377,10 +394,12 @@ function AppShell({
     }, 280);
     return () => window.clearTimeout(timer);
   }, [
-    params.blur,
-    params.strength,
-    params.invert,
-    params.smart,
+    effectiveBlur,
+    effectiveInvert,
+    params.cleanMode,
+    params.fill,
+    params.blackPoint,
+    params.whitePoint,
     loaded,
     runClean,
   ]);
@@ -405,6 +424,8 @@ function AppShell({
           elapsedMs: result.cleanElapsedMs,
           width: result.workingSize[0],
           height: result.workingSize[1],
+          levelsBlack: result.levelsBlack,
+          levelsWhite: result.levelsWhite,
         });
         setCleanToken((value) => value + 1);
         setVector(null);
@@ -414,9 +435,11 @@ function AppShell({
         setParams((current) => ({
           ...current,
           blur: result.autoBlur,
-          strength: 100,
           invert: result.detectedInvert,
-          smart: true,
+          cleanMode: "auto",
+          fill: true,
+          blackPoint: result.levelsBlack,
+          whitePoint: result.levelsWhite,
           autoThreshold: true,
           threshold: result.autoThreshold,
           outputWidth: result.outputWidthMm,
@@ -425,7 +448,10 @@ function AppShell({
           blur: result.autoBlur,
           strength: 100,
           invert: result.detectedInvert,
-          smart: true,
+          mode: "auto",
+          fill: true,
+          blackPoint: 0,
+          whitePoint: 255,
         });
         setStatus({ key: "status.loaded", vars: { ms: result.cleanElapsedMs } });
         showToastRef.current(
@@ -655,9 +681,9 @@ function AppShell({
     setParams((current) => ({
       ...current,
       blur: image.autoBlur,
-      strength: 100,
       invert: image.detectedInvert,
-      smart: true,
+      cleanMode: "auto",
+      fill: true,
     }));
     showToastRef.current("toast.paramsReset", undefined, "info");
   }, []);

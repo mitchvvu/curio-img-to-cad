@@ -12,6 +12,7 @@ import {
 import { useI18n } from "../i18n";
 import {
   baseName,
+  type CleanMode,
   type CleanPayload,
   type ConverterInfo,
   type ExportPayload,
@@ -24,6 +25,7 @@ import {
   Button,
   Card,
   IconButton,
+  LevelsSlider,
   NumberField,
   Segmented,
   Slider,
@@ -33,9 +35,11 @@ import {
 
 export type Params = {
   blur: number;
-  strength: number;
   invert: boolean;
-  smart: boolean;
+  cleanMode: CleanMode;
+  fill: boolean;
+  blackPoint: number;
+  whitePoint: number;
   detail: number;
   mode: VectorMode;
   autoThreshold: boolean;
@@ -118,7 +122,22 @@ export function Inspector({
                 <h3>{t("clean.title")}</h3>
                 <span className="badge">{t("clean.badge")}</span>
               </div>
-              <p className="card-desc">{t("clean.description")}</p>
+              <Segmented
+                value={params.cleanMode}
+                options={[
+                  { value: "auto", label: t("clean.modeAuto") },
+                  { value: "manual", label: t("clean.modeManual") },
+                ]}
+                onChange={(value) => {
+                  const next = value as CleanMode;
+                  onChange({ cleanMode: next, fill: next === "auto" });
+                }}
+              />
+              <p className="card-desc">
+                {params.cleanMode === "auto"
+                  ? t("clean.descAuto")
+                  : t("clean.descManual")}
+              </p>
 
               <div className="layers-diagram">
                 <div className="layer-box layer-back">
@@ -137,45 +156,71 @@ export function Inspector({
 
               <Slider
                 label={t("clean.blur")}
-                hint={t("clean.blurHint")}
-                value={params.blur}
-                min={0}
-                max={60}
-                step={0.1}
-                decimals={1}
+                hint={
+                  params.cleanMode === "auto"
+                    ? t("clean.blurAutoHint")
+                    : t("clean.blurHint")
+                }
+                value={
+                  params.cleanMode === "auto"
+                    ? loaded?.autoBlur ?? params.blur
+                    : params.blur
+                }
+                min={1}
+                max={100}
+                step={1}
+                decimals={0}
                 unit=" px"
+                readOnly={params.cleanMode === "auto"}
                 disabled={!loaded || cleanLocked}
                 onChange={(value) => onChange({ blur: value })}
               />
 
-              <Slider
-                label={t("clean.strength")}
-                hint={t("clean.strengthHint")}
-                value={params.strength}
-                min={0}
-                max={100}
-                step={1}
-                decimals={0}
-                unit="%"
-                disabled={!loaded || cleanLocked}
-                onChange={(value) => onChange({ strength: value })}
-              />
-
               <div className="card-divider" />
 
-              <ToggleRow
-                label={t("clean.smart")}
-                hint={t("clean.smartHint")}
-                checked={params.smart}
+              <LevelsSlider
+                label={t("clean.levels")}
+                hint={
+                  params.cleanMode === "auto"
+                    ? t("clean.levelsAutoHint")
+                    : t("clean.levelsHint")
+                }
+                black={params.blackPoint}
+                white={params.whitePoint}
+                min={0}
+                max={255}
+                readOnly={params.cleanMode === "auto"}
                 disabled={!loaded || cleanLocked}
-                onChange={(value) => onChange({ smart: value })}
+                onChange={(black, white) =>
+                  onChange({ blackPoint: black, whitePoint: white })
+                }
+              />
+
+              <ToggleRow
+                label={t("clean.fill")}
+                hint={t("clean.fillHint")}
+                checked={params.cleanMode === "auto" ? true : params.fill}
+                disabled={
+                  params.cleanMode === "auto" || !loaded || cleanLocked
+                }
+                onChange={(value) => onChange({ fill: value })}
               />
 
               <ToggleRow
                 label={t("clean.invert")}
-                hint={t("clean.invertHint")}
-                checked={params.invert}
-                disabled={!loaded || cleanLocked}
+                hint={
+                  params.cleanMode === "auto"
+                    ? t("clean.invertAutoHint")
+                    : t("clean.invertHint")
+                }
+                checked={
+                  params.cleanMode === "auto"
+                    ? loaded?.detectedInvert ?? params.invert
+                    : params.invert
+                }
+                disabled={
+                  params.cleanMode === "auto" || !loaded || cleanLocked
+                }
                 onChange={(value) => onChange({ invert: value })}
               />
             </Card>
@@ -212,8 +257,8 @@ export function Inspector({
               <Segmented
                 value={params.mode}
                 options={[
-                  { value: "centerline", label: t("vector.modeCenterline") },
                   { value: "outline", label: t("vector.modeOutline") },
+                  { value: "centerline", label: t("vector.modeCenterline") },
                 ]}
                 onChange={(value) => onChange({ mode: value as VectorMode })}
               />

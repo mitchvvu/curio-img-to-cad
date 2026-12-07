@@ -13,6 +13,8 @@ export type LoadPayload = {
   outputWidthMm: number;
   originalSize: [number, number];
   workingSize: [number, number];
+  levelsBlack: number;
+  levelsWhite: number;
 };
 
 export type CleanPayload = {
@@ -22,6 +24,8 @@ export type CleanPayload = {
   elapsedMs: number;
   width: number;
   height: number;
+  levelsBlack: number;
+  levelsWhite: number;
 };
 
 export type VectorMode = "centerline" | "outline";
@@ -59,11 +63,16 @@ export type ConverterInfo = {
   detail: string;
 };
 
+export type CleanMode = "auto" | "manual";
+
 export type CleanRequest = {
   blur: number;
   strength: number;
   invert: boolean;
-  smart: boolean;
+  mode: CleanMode;
+  fill: boolean;
+  blackPoint: number;
+  whitePoint: number;
 };
 
 export type VectorRequest = {
