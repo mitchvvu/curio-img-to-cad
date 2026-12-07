@@ -38,7 +38,10 @@ struct TraceParams {
     spur: f64,
     min_path_len: f64,
     dot_radius: f64,
+    deadline: Instant,
 }
+
+const TRACE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
 
 impl TraceParams {
     fn new(detail: i32, width: u32, height: u32) -> Self {
@@ -54,7 +57,12 @@ impl TraceParams {
             spur: clamp(lerp(0.0075, 0.0009, t) * short, 2.0, 30.0),
             min_path_len: lerp(9.0, 1.4, t),
             dot_radius: (short * 0.0012).max(0.9),
+            deadline: Instant::now() + TRACE_TIMEOUT,
         }
+    }
+
+    fn timed_out(&self) -> bool {
+        Instant::now() >= self.deadline
     }
 }
 
@@ -424,7 +432,12 @@ fn interior_probe(polygon: &[[f64; 2]]) -> [f64; 2] {
 // ---------------------------------------------------------------------------
 // Contour tracing (Moore-neighbor)
 
-fn trace_contours(mask: &[bool], width: usize, height: usize) -> Vec<Vec<[f64; 2]>> {
+fn trace_contours(
+    mask: &[bool],
+    width: usize,
+    height: usize,
+    params: &TraceParams,
+) -> Vec<Vec<[f64; 2]>> {
     let padded_width = width + 2;
     let padded_height = height + 2;
     let mut grid = vec![false; padded_width * padded_height];
@@ -454,6 +467,9 @@ fn trace_contours(mask: &[bool], width: usize, height: usize) -> Vec<Vec<[f64; 2
     let max_steps = (padded_width * padded_height * 4).max(1024);
 
     for sy in 1..=height {
+        if params.timed_out() {
+            return contours;
+        }
         for sx in 1..=width {
             let start_index = sy * padded_width + sx;
             if !grid[start_index] || visited[start_index] {
@@ -495,7 +511,10 @@ fn trace_contours(mask: &[bool], width: usize, height: usize) -> Vec<Vec<[f64; 2
 
             let start = (px, py);
             let mut path: Vec<(i32, i32)> = Vec::new();
-            for _ in 0..max_steps {
+            for step_index in 0..max_steps {
+                if step_index % 4096 == 0 && params.timed_out() {
+                    return contours;
+                }
                 path.push((px, py));
                 let backtrack = direction_index(by - py, bx - px);
                 let mut found = false;
@@ -555,10 +574,13 @@ fn vectorize_outline(
     height: u32,
     params: &TraceParams,
 ) -> Vec<VectorPath> {
-    let contours = trace_contours(mask, width as usize, height as usize);
+    let contours = trace_contours(mask, width as usize, height as usize, params);
     let mut polygons: Vec<Vec<[f64; 2]>> = Vec::new();
 
     for mut contour in contours {
+        if params.timed_out() {
+            return Vec::new();
+        }
         if contour.len() > 1 {
             let first = contour[0];
             let last = contour[contour.len() - 1];
@@ -606,10 +628,22 @@ fn vectorize_outline(
 
     let mut paths = Vec::with_capacity(polygons.len());
     for (index, polygon) in polygons.iter().enumerate() {
+        if params.timed_out() {
+            return Vec::new();
+        }
         let probe = probes[index];
-        let containers: Vec<usize> = (0..polygons.len())
-            .filter(|other| *other != index && point_in_polygon(probe, &polygons[*other]))
-            .collect();
+        let mut containers: Vec<usize> = Vec::new();
+        for other in 0..polygons.len() {
+            if other == index {
+                continue;
+            }
+            if params.timed_out() {
+                return Vec::new();
+            }
+            if point_in_polygon(probe, &polygons[other]) {
+                containers.push(other);
+            }
+        }
         let depth = containers.len();
         let parent = containers
             .iter()
@@ -630,7 +664,7 @@ fn vectorize_outline(
 // ---------------------------------------------------------------------------
 // Centre-line vectorisation
 
-fn zhang_suen(mask: &[bool], width: usize, height: usize) -> Vec<bool> {
+fn zhang_suen(mask: &[bool], width: usize, height: usize, params: &TraceParams) -> Vec<bool> {
     let padded_width = width + 2;
     let padded_height = height + 2;
     let mut grid = vec![false; padded_width * padded_height];
@@ -641,6 +675,9 @@ fn zhang_suen(mask: &[bool], width: usize, height: usize) -> Vec<bool> {
     }
 
     for _ in 0..600 {
+        if params.timed_out() {
+            break;
+        }
         let mut changed = false;
         for step in 0..2 {
             let mut deletions: Vec<usize> = Vec::new();
@@ -721,9 +758,15 @@ fn vectorize_centerline(
     height: u32,
     params: &TraceParams,
 ) -> Vec<VectorPath> {
-    let skeleton = zhang_suen(mask, width as usize, height as usize);
+    let skeleton = zhang_suen(mask, width as usize, height as usize, params);
+    if params.timed_out() {
+        return Vec::new();
+    }
     let mut pixels: Vec<Pixel> = Vec::new();
     for y in 0..height as usize {
+        if params.timed_out() {
+            return Vec::new();
+        }
         for x in 0..width as usize {
             if skeleton[y * width as usize + x] {
                 pixels.push((y as i32, x as i32));
@@ -735,7 +778,10 @@ fn vectorize_centerline(
     }
     let pixel_set: HashSet<Pixel> = pixels.iter().copied().collect();
     let mut adjacency: HashMap<Pixel, Vec<Pixel>> = HashMap::with_capacity(pixels.len());
-    for &(row, col) in &pixels {
+    for (index, &(row, col)) in pixels.iter().enumerate() {
+        if index % 4096 == 0 && params.timed_out() {
+            return Vec::new();
+        }
         let mut neighbours = Vec::with_capacity(8);
         for (dy, dx) in NEIGHBOURS {
             let candidate = (row + dy, col + dx);
@@ -768,7 +814,10 @@ fn vectorize_centerline(
     let mut visited: HashSet<(Pixel, Pixel)> = HashSet::new();
     let mut raw_paths: Vec<(Vec<Pixel>, bool, usize, usize)> = Vec::new();
 
-    for &node in &nodes {
+    for (index, &node) in nodes.iter().enumerate() {
+        if index % 512 == 0 && params.timed_out() {
+            return Vec::new();
+        }
         let neighbours = adjacency.get(&node).cloned().unwrap_or_default();
         for neighbour in neighbours {
             let key = edge_key(node, neighbour);
@@ -813,6 +862,9 @@ fn vectorize_centerline(
     }
 
     for &point in &pixels {
+        if params.timed_out() {
+            return Vec::new();
+        }
         let neighbours = adjacency.get(&point).cloned().unwrap_or_default();
         for neighbour in neighbours {
             let key = edge_key(point, neighbour);
@@ -854,7 +906,10 @@ fn vectorize_centerline(
     }
 
     let mut paths: Vec<VectorPath> = Vec::new();
-    for (pixels, closed, degree_start, degree_end) in raw_paths {
+    for (index, (pixels, closed, degree_start, degree_end)) in raw_paths.into_iter().enumerate() {
+        if index % 512 == 0 && params.timed_out() {
+            return Vec::new();
+        }
         if pixels.len() < 2 {
             continue;
         }
@@ -1025,6 +1080,7 @@ fn render_preview(
     height: u32,
     mode: &str,
     destination: &Path,
+    params: &TraceParams,
 ) -> Result<(), AppError> {
     let scale = (PREVIEW_MAX_DIM as f64 / width.max(height).max(1) as f64).min(1.0);
     let out_width = ((width as f64 * scale).round().max(1.0)) as u32;
@@ -1044,8 +1100,11 @@ fn render_preview(
                 .cmp(&right.depth)
                 .then_with(|| right.area.partial_cmp(&left.area).unwrap_or(Ordering::Equal))
         });
-        for index in order {
-            let path = &paths[index];
+        for (index, &index_value) in order.iter().enumerate() {
+            if index % 256 == 0 && params.timed_out() {
+                return Err(AppError::plain("trace_timeout"));
+            }
+            let path = &paths[index_value];
             if path.points.len() < 3 {
                 continue;
             }
@@ -1066,7 +1125,10 @@ fn render_preview(
     } else {
         let line_width = (1.6 * factor).max(2.5);
         let radius = line_width * 0.5;
-        for path in paths {
+        for (index, path) in paths.iter().enumerate() {
+            if index % 256 == 0 && params.timed_out() {
+                return Err(AppError::plain("trace_timeout"));
+            }
             if path.points.len() < 2 {
                 continue;
             }
@@ -1132,6 +1194,9 @@ pub fn vectorize(
     );
     let coverage = mask.iter().filter(|value| **value).count() as f64
         / (width as f64 * height as f64).max(1.0);
+    if params.timed_out() {
+        return Err(AppError::plain("trace_timeout"));
+    }
 
     let paths = if !mask.iter().any(|value| *value) {
         Vec::new()
@@ -1140,6 +1205,9 @@ pub fn vectorize(
     } else {
         vectorize_centerline(&mask, width, height, &params)
     };
+    if params.timed_out() {
+        return Err(AppError::plain("trace_timeout"));
+    }
 
     let point_count: usize = paths.iter().map(|path| path.points.len()).sum();
     let ink_parts = paths.iter().filter(|path| path.depth % 2 == 0).count();
@@ -1166,7 +1234,10 @@ pub fn vectorize(
     let aspect = (bounds[3] - bounds[1]).max(0.0) / pixel_width;
 
     let preview = new_preview_path(cache, "vector");
-    render_preview(&paths, width, height, mode, &preview)?;
+    render_preview(&paths, width, height, mode, &preview, &params)?;
+    if params.timed_out() {
+        return Err(AppError::plain("trace_timeout"));
+    }
     let elapsed_ms = started.elapsed().as_millis() as u64;
 
     Ok(VectorResult {

@@ -57,13 +57,6 @@ export type ExportPayload = {
   elapsedMs: number;
 };
 
-export type ConverterInfo = {
-  available: boolean;
-  kind: string;
-  label: string;
-  detail: string;
-};
-
 export type CleanMode = "auto" | "manual";
 
 export type CleanRequest = {
@@ -98,8 +91,6 @@ export const api = {
     invoke<VectorPayload>("vectorize_image", request),
   exportCad: (request: ExportRequest) =>
     invoke<ExportPayload>("export_cad", request),
-  detectDwgConverter: () =>
-    invoke<ConverterInfo>("detect_dwg_converter"),
   fitWindow: () => invoke<void>("fit_window"),
 };
 

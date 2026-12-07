@@ -1,10 +1,14 @@
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::Instant;
 
-use crate::models::{AppError, ConverterPayload, ExportPayload, VectorResult};
+use acadrust::entities::hatch::{BoundaryEdge, BoundaryPath, Hatch, HatchStyleType, PolylineEdge};
+use acadrust::{
+    CadDocument, Color, DxfVersion, DxfWriter, DwgWriter, EntityType, Layer, LineWeight, LwPolyline,
+    Vector2,
+};
+
+use crate::models::{AppError, ExportPayload, VectorResult};
 
 const VALID_LINEWEIGHTS: [i32; 24] = [
     0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158,
@@ -20,30 +24,6 @@ pub struct ExportOutcome {
     pub entities: usize,
     pub backend: String,
     pub elapsed_ms: u64,
-}
-
-#[derive(Debug, Clone)]
-pub struct DwgConverter {
-    pub kind: String,
-    pub path: PathBuf,
-    pub label: String,
-}
-
-pub fn converter_payload(converter: Option<&DwgConverter>) -> ConverterPayload {
-    match converter {
-        Some(converter) => ConverterPayload {
-            available: true,
-            kind: converter.kind.clone(),
-            label: converter.label.clone(),
-            detail: converter.path.display().to_string(),
-        },
-        None => ConverterPayload {
-            available: false,
-            kind: "none".to_string(),
-            label: String::new(),
-            detail: String::new(),
-        },
-    }
 }
 
 fn nearest_lineweight(value: i32) -> i32 {
@@ -90,288 +70,62 @@ fn signed_area(points: &[[f64; 2]]) -> f64 {
     0.5 * sum
 }
 
-struct DxfWriter {
-    output: String,
-    next_handle: u64,
+/// Add the layers that exported geometry is placed on.
+fn add_layers(document: &mut CadDocument, lineweight: i32) {
+    for name in ["CENTERLINE", "OUTLINE", "FILL"] {
+        let mut layer = Layer::new(name);
+        layer.color = Color::WHITE;
+        layer.line_weight = LineWeight::from_value(lineweight as i16);
+        let _ = document.layers.add(layer);
+    }
 }
 
-impl DxfWriter {
-    fn new() -> Self {
-        Self {
-            output: String::with_capacity(256 * 1024),
-            next_handle: 0x100,
+fn polyline_entity(
+    layer: &str,
+    points: &[[f64; 2]],
+    closed: bool,
+    lineweight: i32,
+) -> LwPolyline {
+    let mut polyline = LwPolyline::from_points(
+        points
+            .iter()
+            .map(|point| Vector2::new(point[0], point[1]))
+            .collect(),
+    );
+    polyline.is_closed = closed;
+    polyline.common.layer = layer.to_string();
+    polyline.common.color = Color::ByLayer;
+    polyline.common.line_weight = LineWeight::from_value(lineweight as i16);
+    polyline
+}
+
+fn polygon_path(points: &[[f64; 2]], external: bool) -> BoundaryPath {
+    let mut path = BoundaryPath::new();
+    path.flags.set_external(external);
+    let vertices = points
+        .iter()
+        .map(|point| Vector2::new(point[0], point[1]))
+        .collect();
+    path.add_edge(BoundaryEdge::Polyline(PolylineEdge::new(vertices, true)));
+    path
+}
+
+fn hatch_entity(outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>], lineweight: i32) -> Option<Hatch> {
+    if outer.len() < 3 {
+        return None;
+    }
+    let mut hatch = Hatch::solid();
+    hatch.common.layer = "FILL".to_string();
+    hatch.common.color = Color::ByLayer;
+    hatch.common.line_weight = LineWeight::from_value(lineweight as i16);
+    hatch.style = HatchStyleType::Normal;
+    hatch.add_path(polygon_path(outer, true));
+    for hole in holes {
+        if hole.len() >= 3 {
+            hatch.add_path(polygon_path(hole, false));
         }
     }
-
-    fn pair(&mut self, code: i32, value: impl std::fmt::Display) {
-        let _ = writeln!(self.output, "{}", code);
-        let _ = writeln!(self.output, "{}", value);
-    }
-
-    fn real(&mut self, code: i32, value: f64) {
-        self.pair(code, format!("{:.6}", value));
-    }
-
-    fn handle(&mut self) -> String {
-        let value = format!("{:X}", self.next_handle);
-        self.next_handle += 1;
-        value
-    }
-
-    fn header(&mut self, bounds: [f64; 4]) {
-        self.pair(0, "SECTION");
-        self.pair(2, "HEADER");
-        self.pair(9, "$ACADVER");
-        self.pair(1, "AC1027");
-        self.pair(9, "$DWGCODEPAGE");
-        self.pair(3, "ANSI_1252");
-        self.pair(9, "$HANDSEED");
-        self.pair(5, "FFFF");
-        self.pair(9, "$INSBASE");
-        self.real(10, 0.0);
-        self.real(20, 0.0);
-        self.real(30, 0.0);
-        self.pair(9, "$EXTMIN");
-        self.real(10, bounds[0]);
-        self.real(20, bounds[1]);
-        self.real(30, 0.0);
-        self.pair(9, "$EXTMAX");
-        self.real(10, bounds[2]);
-        self.real(20, bounds[3]);
-        self.real(30, 0.0);
-        self.pair(9, "$LIMMIN");
-        self.real(10, bounds[0]);
-        self.real(20, bounds[1]);
-        self.pair(9, "$LIMMAX");
-        self.real(10, bounds[2]);
-        self.real(20, bounds[3]);
-        self.pair(9, "$INSUNITS");
-        self.pair(70, 4);
-        self.pair(9, "$MEASUREMENT");
-        self.pair(70, 1);
-        self.pair(9, "$LUNITS");
-        self.pair(70, 2);
-        self.pair(9, "$LUPREC");
-        self.pair(70, 4);
-        self.pair(9, "$AUNITS");
-        self.pair(70, 0);
-        self.pair(9, "$AUPREC");
-        self.pair(70, 2);
-        self.pair(9, "$PROJECTNAME");
-        self.pair(1, "Curio Trace");
-        self.pair(0, "ENDSEC");
-    }
-
-    fn tables(&mut self, lineweight: i32) {
-        self.pair(0, "SECTION");
-        self.pair(2, "TABLES");
-
-        self.pair(0, "TABLE");
-        self.pair(2, "LTYPE");
-        self.pair(5, "5");
-        self.pair(330, "0");
-        self.pair(100, "AcDbSymbolTable");
-        self.pair(70, 1);
-        self.pair(0, "LTYPE");
-        self.pair(5, "14");
-        self.pair(330, "5");
-        self.pair(100, "AcDbSymbolTableRecord");
-        self.pair(100, "AcDbLinetypeTableRecord");
-        self.pair(2, "CONTINUOUS");
-        self.pair(70, 0);
-        self.pair(3, "Solid line");
-        self.pair(72, 65);
-        self.pair(73, 0);
-        self.real(40, 0.0);
-        self.pair(0, "ENDTAB");
-
-        self.pair(0, "TABLE");
-        self.pair(2, "LAYER");
-        self.pair(5, "2");
-        self.pair(330, "0");
-        self.pair(100, "AcDbSymbolTable");
-        self.pair(70, 4);
-        for (handle, name, layer_lineweight) in [
-            ("30", "0", 0),
-            ("31", "CENTERLINE", lineweight),
-            ("32", "OUTLINE", lineweight),
-            ("33", "FILL", lineweight),
-        ] {
-            self.pair(0, "LAYER");
-            self.pair(5, handle);
-            self.pair(330, "2");
-            self.pair(100, "AcDbSymbolTableRecord");
-            self.pair(100, "AcDbLayerTableRecord");
-            self.pair(2, name);
-            self.pair(70, 0);
-            self.pair(62, 7);
-            self.pair(6, "CONTINUOUS");
-            self.pair(370, layer_lineweight);
-        }
-        self.pair(0, "ENDTAB");
-
-        self.pair(0, "TABLE");
-        self.pair(2, "BLOCK_RECORD");
-        self.pair(5, "1");
-        self.pair(330, "0");
-        self.pair(100, "AcDbSymbolTable");
-        self.pair(70, 2);
-        for (handle, name) in [("1F", "*Model_Space"), ("1B", "*Paper_Space")] {
-            self.pair(0, "BLOCK_RECORD");
-            self.pair(5, handle);
-            self.pair(330, "1");
-            self.pair(100, "AcDbSymbolTableRecord");
-            self.pair(100, "AcDbBlockTableRecord");
-            self.pair(2, name);
-        }
-        self.pair(0, "ENDTAB");
-        self.pair(0, "ENDSEC");
-    }
-
-    fn blocks(&mut self) {
-        self.pair(0, "SECTION");
-        self.pair(2, "BLOCKS");
-        for (record, begin, end, name) in [
-            ("1F", "20", "21", "*Model_Space"),
-            ("1B", "22", "23", "*Paper_Space"),
-        ] {
-            self.pair(0, "BLOCK");
-            self.pair(5, begin);
-            self.pair(330, record);
-            self.pair(100, "AcDbEntity");
-            self.pair(8, "0");
-            self.pair(100, "AcDbBlockBegin");
-            self.pair(2, name);
-            self.pair(70, 0);
-            self.real(10, 0.0);
-            self.real(20, 0.0);
-            self.real(30, 0.0);
-            self.pair(3, name);
-            self.pair(1, "");
-            self.pair(0, "ENDBLK");
-            self.pair(5, end);
-            self.pair(330, record);
-            self.pair(100, "AcDbEntity");
-            self.pair(8, "0");
-            self.pair(100, "AcDbBlockEnd");
-        }
-        self.pair(0, "ENDSEC");
-    }
-
-    fn begin_entities(&mut self) {
-        self.pair(0, "SECTION");
-        self.pair(2, "ENTITIES");
-    }
-
-    fn entities_end(&mut self) {
-        self.pair(0, "ENDSEC");
-    }
-
-    fn objects(&mut self) {
-        self.pair(0, "SECTION");
-        self.pair(2, "OBJECTS");
-        self.pair(0, "DICTIONARY");
-        self.pair(5, "C");
-        self.pair(330, "0");
-        self.pair(100, "AcDbDictionary");
-        self.pair(281, 1);
-        self.pair(3, "ACAD_GROUP");
-        self.pair(350, "D");
-        self.pair(0, "DICTIONARY");
-        self.pair(5, "D");
-        self.pair(330, "C");
-        self.pair(100, "AcDbDictionary");
-        self.pair(281, 1);
-        self.pair(0, "ENDSEC");
-    }
-
-    fn polyline(
-        &mut self,
-        layer: &str,
-        points: &[[f64; 2]],
-        closed: bool,
-        lineweight: i32,
-    ) -> bool {
-        if points.len() < 2 {
-            return false;
-        }
-        let handle = self.handle();
-        self.pair(0, "LWPOLYLINE");
-        self.pair(5, handle);
-        self.pair(330, "1F");
-        self.pair(100, "AcDbEntity");
-        self.pair(8, layer);
-        self.pair(6, "BYLAYER");
-        self.pair(370, lineweight);
-        self.pair(100, "AcDbPolyline");
-        self.pair(90, points.len());
-        self.pair(70, if closed { 1 } else { 0 });
-        self.real(43, 0.0);
-        for point in points {
-            self.real(10, point[0]);
-            self.real(20, point[1]);
-        }
-        true
-    }
-
-    fn hatch(
-        &mut self,
-        outer: &[[f64; 2]],
-        holes: &[Vec<[f64; 2]>],
-        lineweight: i32,
-    ) -> bool {
-        if outer.len() < 3 {
-            return false;
-        }
-        let handle = self.handle();
-        self.pair(0, "HATCH");
-        self.pair(5, handle);
-        self.pair(330, "1F");
-        self.pair(100, "AcDbEntity");
-        self.pair(8, "FILL");
-        self.pair(6, "BYLAYER");
-        self.pair(370, lineweight);
-        self.pair(100, "AcDbHatch");
-        self.real(10, 0.0);
-        self.real(20, 0.0);
-        self.real(30, 0.0);
-        self.real(210, 0.0);
-        self.real(220, 0.0);
-        self.real(230, 1.0);
-        self.pair(2, "SOLID");
-        self.pair(70, 1);
-        self.pair(71, 0);
-        self.pair(91, holes.len() + 1);
-
-        let polygon_path = |writer: &mut Self, points: &[[f64; 2]], flag: i32| {
-            writer.pair(92, flag);
-            writer.pair(72, 0);
-            writer.pair(73, 1);
-            writer.pair(93, points.len());
-            for point in points {
-                writer.real(10, point[0]);
-                writer.real(20, point[1]);
-            }
-            writer.pair(97, 0);
-        };
-
-        polygon_path(self, outer, 3);
-        for hole in holes {
-            if hole.len() >= 3 {
-                polygon_path(self, hole, 2);
-            }
-        }
-
-        self.pair(75, 0);
-        self.pair(76, 1);
-        self.pair(98, 0);
-        true
-    }
-
-    fn finish(mut self) -> String {
-        self.pair(0, "EOF");
-        self.output
-    }
+    Some(hatch)
 }
 
 struct Transform {
@@ -391,11 +145,11 @@ impl Transform {
     }
 }
 
-fn build_dxf(
+fn build_document(
     result: &VectorResult,
     width_mm: f64,
     line_weight_mm: f64,
-) -> Result<(String, f64, f64, usize), AppError> {
+) -> Result<(CadDocument, f64, f64, usize), AppError> {
     if result.paths.is_empty() {
         return Err(AppError::plain("no_vector"));
     }
@@ -431,23 +185,25 @@ fn build_dxf(
         "OUTLINE"
     };
 
-    let mut writer = DxfWriter::new();
-    writer.header([
-        0.0,
-        0.0,
-        width_mm.max(1.0),
-        height_mm.max(1.0),
-    ]);
-    writer.tables(lineweight);
-    writer.blocks();
-    writer.begin_entities();
+    let mut document = CadDocument::with_version(DxfVersion::AC1027);
+    document.header.insertion_units = 4; // millimetres
+    document.header.measurement = 1; // metric
+    add_layers(&mut document, lineweight);
 
     let mut entity_count = 0usize;
     let mut transformed: Vec<Vec<[f64; 2]>> = Vec::with_capacity(result.paths.len());
     for path in &result.paths {
         let points: Vec<[f64; 2]> = path.points.iter().map(|point| transform.apply(*point)).collect();
         let points = clean_points(&points);
-        if writer.polyline(layer, &points, path.closed, lineweight) {
+        if points.len() >= 2 {
+            document
+                .add_entity(EntityType::LwPolyline(polyline_entity(
+                    layer,
+                    &points,
+                    path.closed,
+                    lineweight,
+                )))
+                .map_err(|error| AppError::new("dxf_failed", error.to_string()))?;
             entity_count += 1;
         }
         transformed.push(points);
@@ -479,18 +235,19 @@ fn build_dxf(
                 }
                 holes.push(hole);
             }
-            if writer.hatch(&outer, &holes, lineweight) {
+            if let Some(hatch) = hatch_entity(&outer, &holes, lineweight) {
+                document
+                    .add_entity(EntityType::Hatch(Box::new(hatch)))
+                    .map_err(|error| AppError::new("dxf_failed", error.to_string()))?;
                 entity_count += 1;
             }
         }
     }
 
-    writer.entities_end();
-    writer.objects();
     if entity_count == 0 {
         return Err(AppError::plain("no_vector"));
     }
-    Ok((writer.finish(), transform.width_mm, transform.height_mm, entity_count))
+    Ok((document, transform.width_mm, transform.height_mm, entity_count))
 }
 
 pub fn export_dxf(
@@ -504,8 +261,11 @@ pub fn export_dxf(
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
-    let (content, actual_width, actual_height, entities) =
-        build_dxf(result, width_mm, line_weight_mm)?;
+    let (document, actual_width, actual_height, entities) =
+        build_document(result, width_mm, line_weight_mm)?;
+    let content = DxfWriter::new(&document)
+        .write_to_vec()
+        .map_err(|error| AppError::new("dxf_failed", error.to_string()))?;
     fs::write(&target, content)?;
     Ok(ExportOutcome {
         path: target,
@@ -529,42 +289,17 @@ pub fn export_dwg(
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
-    let (content, actual_width, actual_height, entities) =
-        build_dxf(result, width_mm, line_weight_mm)?;
-
-    let converters = find_dwg_converters();
-    if converters.is_empty() {
-        return Err(AppError::plain("dwg_unavailable"));
-    }
-
-    let work = temp_dir("dwg");
-    fs::create_dir_all(&work)?;
-    let input = work.join("input.dxf");
-    fs::write(&input, content)?;
-
-    let mut errors: Vec<String> = Vec::new();
-    let mut used: Option<DwgConverter> = None;
-    for converter in &converters {
-        match convert_with_autocad(converter, &work, &target) {
-            Ok(()) => {
-                used = Some(converter.clone());
-                break;
-            }
-            Err(error) => errors.push(format!("{}: {}", converter.label, error)),
-        }
-    }
-    let _ = fs::remove_dir_all(&work);
-
-    let Some(converter) = used else {
-        return Err(AppError::new("dwg_failed", errors.join("\n")));
-    };
+    let (document, actual_width, actual_height, entities) =
+        build_document(result, width_mm, line_weight_mm)?;
+    DwgWriter::write_to_file(&target, &document)
+        .map_err(|error| AppError::new("dwg_failed", error.to_string()))?;
     Ok(ExportOutcome {
         path: target,
         format: "dwg".to_string(),
         width_mm: actual_width,
         height_mm: actual_height,
         entities,
-        backend: converter.label,
+        backend: "acadrust".to_string(),
         elapsed_ms: started.elapsed().as_millis() as u64,
     })
 }
@@ -580,156 +315,6 @@ fn with_extension(path: &Path, extension: &str) -> PathBuf {
     } else {
         path.with_extension(extension)
     }
-}
-
-fn temp_dir(prefix: &str) -> PathBuf {
-    let stamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|value| value.as_nanos())
-        .unwrap_or(0);
-    std::env::temp_dir().join(format!("curio_trace_{prefix}_{stamp:x}"))
-}
-
-fn silence(command: &mut Command) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000);
-    }
-}
-
-fn convert_with_autocad(
-    converter: &DwgConverter,
-    work: &Path,
-    target: &Path,
-) -> Result<(), AppError> {
-    let input = work.join("input.dxf");
-    let output = work.join("output.dwg");
-    let script = work.join("convert.scr");
-    let work_text = work.display().to_string();
-    if !work_text.is_ascii() {
-        return Err(AppError::new("dwg_failed", "temp path is not ASCII"));
-    }
-    let content = format!(
-        "(setvar \"FILEDIA\" 0)\n(command \"_.DXFIN\" \"{}\")\n(command \"_.SAVEAS\" \"2018\" \"{}\")\n(command \"_.QUIT\")\n",
-        input.display().to_string().replace('\\', "/"),
-        output.display().to_string().replace('\\', "/")
-    );
-    fs::write(&script, content)?;
-    let mut command = Command::new(&converter.path);
-    command
-        .arg("/s")
-        .arg(&script)
-        .current_dir(std::env::temp_dir());
-    silence(&mut command);
-    let result = command
-        .output()
-        .map_err(|error| AppError::new("dwg_failed", error.to_string()))?;
-    if !output.is_file() || fs::metadata(&output).map(|meta| meta.len()).unwrap_or(0) < 128 {
-        return Err(AppError::new(
-            "dwg_failed",
-            format!("exit {} {}", result.status, tail_text(&result.stdout)),
-        ));
-    }
-    fs::copy(&output, target)?;
-    Ok(())
-}
-
-fn add_candidate(candidates: &mut Vec<PathBuf>, path: PathBuf) {
-    if path.is_file() && !candidates.iter().any(|item| item == &path) {
-        candidates.push(path);
-    }
-}
-
-fn program_dirs() -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = Vec::new();
-    for variable in ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"] {
-        if let Ok(value) = std::env::var(variable) {
-            let path = PathBuf::from(value);
-            if !dirs.contains(&path) {
-                dirs.push(path);
-            }
-        }
-    }
-    for fallback in [r"C:\Program Files", r"D:\Program Files"] {
-        let path = PathBuf::from(fallback);
-        if path.is_dir() && !dirs.contains(&path) {
-            dirs.push(path);
-        }
-    }
-    dirs
-}
-
-fn tail_text(data: &[u8]) -> String {
-    let text = String::from_utf8_lossy(data);
-    let chars: Vec<char> = text.chars().collect();
-    let start = chars.len().saturating_sub(600);
-    chars[start..].iter().collect()
-}
-
-fn find_executable(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    for folder in std::env::split_paths(&path) {
-        let candidate = folder.join(name);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-    None
-}
-
-fn autocad_version_key(path: &Path) -> Vec<i32> {
-    let name = path
-        .parent()
-        .and_then(|parent| parent.file_name())
-        .and_then(|value| value.to_str())
-        .unwrap_or("")
-        .replace("AutoCAD", "")
-        .replace('-', " ");
-    name.split_whitespace()
-        .filter_map(|token| token.parse::<i32>().ok())
-        .collect()
-}
-
-pub fn find_dwg_converters() -> Vec<DwgConverter> {
-    let mut autocad: Vec<PathBuf> = Vec::new();
-    if let Ok(override_path) = std::env::var("SIGNATURE_TO_CAD_ACCORE") {
-        add_candidate(&mut autocad, PathBuf::from(override_path));
-    }
-    for base in program_dirs() {
-        let autodesk = base.join("Autodesk");
-        if let Ok(entries) = fs::read_dir(&autodesk) {
-            for entry in entries.flatten() {
-                let folder = entry.path();
-                add_candidate(&mut autocad, folder.join("accoreconsole.exe"));
-            }
-        }
-    }
-    if let Some(found) = find_executable("accoreconsole.exe") {
-        add_candidate(&mut autocad, found);
-    }
-    autocad.sort_by(|a, b| autocad_version_key(b).cmp(&autocad_version_key(a)));
-
-    autocad
-        .into_iter()
-        .map(|path| {
-            let label = path
-                .parent()
-                .and_then(|parent| parent.file_name())
-                .and_then(|value| value.to_str())
-                .unwrap_or("AutoCAD")
-                .to_string();
-            DwgConverter {
-                kind: "autocad".to_string(),
-                label,
-                path,
-            }
-        })
-        .collect()
-}
-
-pub fn detect_dwg_converter() -> Option<DwgConverter> {
-    find_dwg_converters().into_iter().next()
 }
 
 pub fn to_export_payload(outcome: ExportOutcome) -> ExportPayload {

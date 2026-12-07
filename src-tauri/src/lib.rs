@@ -11,8 +11,7 @@ use std::sync::{Arc, Mutex};
 use tauri::Manager;
 
 use models::{
-    CleanPayload, CleanResult, ConverterPayload, ExportPayload, LoadPayload, LoadedImage,
-    VectorPayload, VectorResult,
+    CleanPayload, CleanResult, ExportPayload, LoadPayload, LoadedImage, VectorPayload, VectorResult,
 };
 
 struct Session {
@@ -238,12 +237,6 @@ async fn export_cad(
 }
 
 #[tauri::command]
-fn detect_dwg_converter() -> ConverterPayload {
-    let converter = cad_export::detect_dwg_converter();
-    cad_export::converter_payload(converter.as_ref())
-}
-
-#[tauri::command]
 fn fit_window(window: tauri::WebviewWindow) -> Result<(), String> {
     let scale = window.scale_factor().map_err(|error| error.to_string())?;
     let monitor = window
@@ -294,7 +287,6 @@ pub fn run() {
             clean_image,
             vectorize_image,
             export_cad,
-            detect_dwg_converter,
             fit_window
         ])
         .run(tauri::generate_context!())

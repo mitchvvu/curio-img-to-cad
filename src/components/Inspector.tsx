@@ -3,7 +3,6 @@ import {
   Download,
   FolderOpen,
   Info,
-  RefreshCw,
   Wand2,
 } from "lucide-react";
 
@@ -12,7 +11,6 @@ import {
   baseName,
   type CleanMode,
   type CleanPayload,
-  type ConverterInfo,
   type ExportPayload,
   type LoadPayload,
   type VectorMode,
@@ -22,7 +20,6 @@ import type { Busy } from "../lib/types";
 import {
   Button,
   Card,
-  IconButton,
   LevelsSlider,
   NumberField,
   Segmented,
@@ -55,14 +52,12 @@ export function Inspector({
   clean,
   vector,
   vectorStale,
-  converter,
   busy,
   lastExport,
   outputHeight,
   onResetClean,
   onGenerate,
   onExport,
-  onRefreshConverter,
   onOpenFolder,
 }: {
   step: 0 | 1 | 2;
@@ -72,14 +67,12 @@ export function Inspector({
   clean: CleanPayload | null;
   vector: VectorPayload | null;
   vectorStale: boolean;
-  converter: ConverterInfo | null;
   busy: Busy;
   lastExport: ExportPayload | null;
   outputHeight: number;
   onResetClean: () => void;
   onGenerate: () => void;
   onExport: () => void;
-  onRefreshConverter: () => void;
   onOpenFolder: () => void;
 }) {
   const { t } = useI18n();
@@ -238,7 +231,7 @@ export function Inspector({
                 hint={t("vector.detailHint")}
                 value={params.detail}
                 min={1}
-                max={100}
+                max={10}
                 step={1}
                 decimals={0}
                 disabled={!loaded || locked}
@@ -420,28 +413,6 @@ export function Inspector({
                   ? t("export.dxfDesc")
                   : t("export.dwgDesc")}
               </p>
-
-              <div className={`converter ${converter?.available ? "is-ok" : "is-bad"}`}>
-                <span className="converter-dot" />
-                <div className="converter-copy">
-                  <span className="converter-title">
-                    {converter?.available
-                      ? t("export.converterReady", { label: converter.label })
-                      : t("export.converterMissing")}
-                  </span>
-                  <span className="converter-detail">
-                    {converter?.available
-                      ? converter.detail
-                      : t("error.dwgUnavailable")}
-                  </span>
-                </div>
-                <IconButton
-                  title={t("export.recheck")}
-                  onClick={onRefreshConverter}
-                >
-                  <RefreshCw size={13} />
-                </IconButton>
-              </div>
             </Card>
 
             <Card>
@@ -449,16 +420,7 @@ export function Inspector({
                 variant="primary"
                 block
                 icon={<Download size={15} />}
-                disabled={
-                  !loaded ||
-                  locked ||
-                  (params.format === "dwg" && !converter?.available)
-                }
-                title={
-                  params.format === "dwg" && !converter?.available
-                    ? t("export.converterMissing")
-                    : undefined
-                }
+                disabled={!loaded || locked}
                 onClick={onExport}
               >
                 {t("export.action", { format: params.format.toUpperCase() })}

@@ -162,12 +162,3 @@ pub struct ExportPayload {
     pub backend: String,
     pub elapsed_ms: u64,
 }
-
-#[derive(Debug, Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub struct ConverterPayload {
-    pub available: bool,
-    pub kind: String,
-    pub label: String,
-    pub detail: String,
-}

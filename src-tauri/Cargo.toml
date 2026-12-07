@@ -29,6 +29,7 @@ image = { version = "0.25", default-features = false, features = [
 ] }
 rayon = "1.10"
 kamadak-exif = "0.6"
+acadrust = "0.6.9"
 
 [profile.dev]
 opt-level = 2

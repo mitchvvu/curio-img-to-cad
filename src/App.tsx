@@ -23,7 +23,6 @@ import {
   parseAppError,
   type CleanPayload,
   type CleanRequest,
-  type ConverterInfo,
   type ExportPayload,
   type LoadPayload,
   type VectorMode,
@@ -32,6 +31,7 @@ import {
 import type { Busy, Step, ThemeMode, ToastLevel, View } from "./lib/types";
 
 const THEME_KEY = "curio.theme";
+const VECTOR_TIMEOUT_MS = 10_000;
 const IMAGE_EXTENSIONS = ["png", "jpg", "jpeg", "jfif", "webp", "bmp", "tif", "tiff"];
 
 const DEFAULT_PARAMS: Params = {
@@ -41,7 +41,7 @@ const DEFAULT_PARAMS: Params = {
   fill: true,
   blackPoint: 0,
   whitePoint: 255,
-  detail: 68,
+  detail: 2,
   mode: "outline",
   autoThreshold: true,
   threshold: 160,
@@ -65,6 +65,7 @@ type ErrorDesc = {
   title: string;
   message: string;
   detail?: string;
+  action?: "clean";
 };
 
 type VectorMeta = {
@@ -188,10 +189,6 @@ function AppShell({
   const lastExportRef = useRef(lastExport);
   lastExportRef.current = lastExport;
 
-  const [converter, setConverter] = useState<ConverterInfo | null>(null);
-  const converterRef = useRef(converter);
-  converterRef.current = converter;
-
   const [status, setStatus] = useState<StatusDesc>({ key: "status.idle" });
   const [busy, setBusy] = useState<Busy>(null);
   const busyRef = useRef(false);
@@ -281,8 +278,8 @@ function AppShell({
           message = translate("error.noInk");
           showDetail = false;
           break;
-        case "dwg_unavailable":
-          message = translate("error.dwgUnavailable");
+        case "trace_timeout":
+          message = translate("error.traceTimeout");
           showDetail = false;
           break;
         case "dwg_failed":
@@ -303,6 +300,7 @@ function AppShell({
         title: translate(titleKey),
         message,
         detail: showDetail && detail ? detail : undefined,
+        action: code === "trace_timeout" ? "clean" : undefined,
       });
     },
     [],
@@ -511,12 +509,24 @@ function AppShell({
       setStatus({ key: "status.vectorizing" });
       const current = paramsRef.current;
       try {
-        const result = await api.vectorizeImage({
+        const invocation = api.vectorizeImage({
           detail: current.detail,
           mode: current.mode,
           autoThreshold: current.autoThreshold,
           manualThreshold: current.threshold,
         });
+        // Never leave the UI spinning if the backend stalls.
+        invocation.catch(() => {});
+        let timer = 0;
+        const timeout = new Promise<never>((_, reject) => {
+          timer = window.setTimeout(
+            () => reject("trace_timeout"),
+            VECTOR_TIMEOUT_MS,
+          );
+        });
+        const result = await Promise.race([invocation, timeout]).finally(() =>
+          window.clearTimeout(timer),
+        );
         setVector(result);
         setVectorMeta({
           detail: current.detail,
@@ -573,13 +583,6 @@ function AppShell({
       return;
     }
     if (busyRef.current) return;
-    if (current.format === "dwg" && !converterRef.current?.available) {
-      setError({
-        title: tRef.current("error.exportTitle"),
-        message: tRef.current("error.dwgUnavailable"),
-      });
-      return;
-    }
 
     const target = await save({
       title:
@@ -648,25 +651,7 @@ function AppShell({
   const handleExportRef = useRef(handleExport);
   handleExportRef.current = handleExport;
 
-  // Converter / files ------------------------------------------------------
-  const handleRefreshConverter = useCallback(async () => {
-    try {
-      const info = await api.detectDwgConverter();
-      setConverter(info);
-      if (info.available) {
-        showToastRef.current(
-          "toast.converterFound",
-          { label: info.label },
-          "success",
-        );
-      } else {
-        showToastRef.current("toast.converterMissing", undefined, "error");
-      }
-    } catch (converterError) {
-      handleError(converterError, "export");
-    }
-  }, [handleError]);
-
+  // Files ------------------------------------------------------------------
   const handleOpenFolder = useCallback(() => {
     const last = lastExportRef.current;
     if (!last) return;
@@ -724,13 +709,6 @@ function AppShell({
   // Effects ----------------------------------------------------------------
   useEffect(() => {
     api.fitWindow().catch(() => undefined);
-  }, []);
-
-  useEffect(() => {
-    api
-      .detectDwgConverter()
-      .then(setConverter)
-      .catch(() => undefined);
   }, []);
 
   useEffect(() => {
@@ -863,14 +841,12 @@ function AppShell({
             clean={clean}
             vector={vector}
             vectorStale={vectorStale}
-            converter={converter}
             busy={busy}
             lastExport={lastExport}
             outputHeight={outputHeight}
             onResetClean={handleResetClean}
             onGenerate={handleGenerate}
             onExport={() => void handleExportRef.current()}
-            onRefreshConverter={handleRefreshConverter}
             onOpenFolder={handleOpenFolder}
           />
         ) : null}
@@ -889,9 +865,21 @@ function AppShell({
           title={error.title}
           onClose={() => setError(null)}
           footer={
-            <Button variant="primary" onClick={() => setError(null)}>
-              {t("error.ok")}
-            </Button>
+            error.action === "clean" ? (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setError(null);
+                  setStep(0);
+                }}
+              >
+                {t("error.goToClean")}
+              </Button>
+            ) : (
+              <Button variant="primary" onClick={() => setError(null)}>
+                {t("error.ok")}
+              </Button>
+            )
           }
         >
           <p className="error-message">{error.message}</p>

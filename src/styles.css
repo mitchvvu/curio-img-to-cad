@@ -1292,7 +1292,8 @@ select {
   color: var(--text-3);
 }
 
-.field.is-disabled {
+.field.is-disabled,
+.field.is-readonly {
   opacity: 0.55;
 }
 
@@ -1804,66 +1805,6 @@ input[type="range"]:disabled {
   font-size: 10px;
   color: var(--accent-strong);
   font-weight: 560;
-}
-
-.converter {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 8px 7px 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--panel-soft);
-}
-
-.converter-dot {
-  width: 7px;
-  height: 7px;
-  flex: 0 0 7px;
-  margin-top: 4px;
-  border-radius: 50%;
-}
-
-.converter.is-ok .converter-dot {
-  background: var(--success);
-}
-
-.converter.is-bad .converter-dot {
-  background: var(--danger);
-}
-
-.converter-copy {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.converter-title {
-  font-size: 10px;
-  font-weight: 600;
-}
-
-.converter.is-ok .converter-title {
-  color: var(--success);
-}
-
-.converter.is-bad .converter-title {
-  color: var(--danger);
-}
-
-.converter-detail {
-  font-size: 10px;
-  line-height: 1.4;
-  color: var(--text-3);
-  word-break: break-all;
-}
-
-.converter .icon-btn {
-  width: 25px;
-  height: 25px;
-  flex: 0 0 25px;
 }
 
 .export-stale {
