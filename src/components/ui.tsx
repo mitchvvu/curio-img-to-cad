@@ -1,0 +1,334 @@
+import {
+  useEffect,
+  useState,
+  type ButtonHTMLAttributes,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import { AlertTriangle, CheckCircle2, Info, X } from "lucide-react";
+
+export type ToastLevel = "info" | "success" | "error";
+
+export function Logo({ size = 24 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 1024 1024"
+      aria-hidden="true"
+      className="logo-mark"
+    >
+      <defs>
+        <linearGradient id="curio-logo" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#FF9A5A" />
+          <stop offset="1" stopColor="#F2640A" />
+        </linearGradient>
+      </defs>
+      <rect x="40" y="40" width="944" height="944" rx="210" fill="url(#curio-logo)" />
+      <path
+        d="M238 660 C 330 400, 430 748, 540 470 S 706 356, 792 548"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="74"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="792" cy="548" r="46" fill="#fff" opacity="0.9" />
+    </svg>
+  );
+}
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: "primary" | "secondary" | "ghost";
+  icon?: ReactNode;
+  block?: boolean;
+};
+
+export function Button({
+  variant = "secondary",
+  icon,
+  block,
+  className = "",
+  children,
+  ...rest
+}: ButtonProps) {
+  return (
+    <button
+      className={`btn btn-${variant} ${block ? "btn-block" : ""} ${className}`}
+      {...rest}
+    >
+      {icon ? <span className="btn-icon">{icon}</span> : null}
+      <span>{children}</span>
+    </button>
+  );
+}
+
+export function IconButton({
+  title,
+  children,
+  className = "",
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { title: string }) {
+  return (
+    <button
+      className={`icon-btn ${className}`}
+      title={title}
+      aria-label={title}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Card({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return <div className={`card ${className}`}>{children}</div>;
+}
+
+export function Slider({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  decimals = 0,
+  unit = "",
+  hint,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  decimals?: number;
+  unit?: string;
+  hint?: string;
+  disabled?: boolean;
+  onChange: (value: number) => void;
+}) {
+  const percent = max > min ? ((value - min) / (max - min)) * 100 : 0;
+  const style = { "--pct": `${Math.min(100, Math.max(0, percent))}%` } as CSSProperties;
+  return (
+    <div className={`field ${disabled ? "is-disabled" : ""}`}>
+      <div className="field-head">
+        <span className="field-label">{label}</span>
+        <span className="field-value">
+          {value.toFixed(decimals)}
+          {unit}
+        </span>
+      </div>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        disabled={disabled}
+        style={style}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+      {hint ? <p className="field-hint">{hint}</p> : null}
+    </div>
+  );
+}
+
+export function Toggle({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      className={`switch ${checked ? "is-on" : ""}`}
+      onClick={() => onChange(!checked)}
+    >
+      <span className="switch-knob" />
+    </button>
+  );
+}
+
+export function ToggleRow({
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
+}) {
+  return (
+    <div className={`toggle-row ${disabled ? "is-disabled" : ""}`}>
+      <div className="toggle-copy">
+        <span className="toggle-label">{label}</span>
+        {hint ? <span className="toggle-hint">{hint}</span> : null}
+      </div>
+      <Toggle checked={checked} disabled={disabled} onChange={onChange} />
+    </div>
+  );
+}
+
+export function Segmented({
+  options,
+  value,
+  onChange,
+  className = "",
+}: {
+  options: { value: string; label: ReactNode }[];
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`segmented ${className}`}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          className={`segment ${value === option.value ? "is-active" : ""}`}
+          onClick={() => onChange(option.value)}
+        >
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function NumberField({
+  value,
+  min,
+  max,
+  decimals = 1,
+  suffix,
+  disabled,
+  onCommit,
+}: {
+  value: number;
+  min: number;
+  max: number;
+  decimals?: number;
+  suffix?: string;
+  disabled?: boolean;
+  onCommit: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState(value.toFixed(decimals));
+
+  useEffect(() => {
+    setDraft(value.toFixed(decimals));
+  }, [value, decimals]);
+
+  const commit = () => {
+    const parsed = Number(draft.replace(",", "."));
+    if (!Number.isFinite(parsed)) {
+      setDraft(value.toFixed(decimals));
+      return;
+    }
+    const clamped = Math.min(max, Math.max(min, parsed));
+    setDraft(clamped.toFixed(decimals));
+    onCommit(clamped);
+  };
+
+  return (
+    <div className={`number-field ${disabled ? "is-disabled" : ""}`}>
+      <input
+        value={draft}
+        disabled={disabled}
+        inputMode="decimal"
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.currentTarget.blur();
+          }
+        }}
+      />
+      {suffix ? <span className="number-suffix">{suffix}</span> : null}
+    </div>
+  );
+}
+
+export function Spinner({ size = 20 }: { size?: number }) {
+  return (
+    <span
+      className="spinner"
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    />
+  );
+}
+
+export function ToastView({
+  message,
+  level,
+  onClose,
+}: {
+  message: string;
+  level: ToastLevel;
+  onClose: () => void;
+}) {
+  const Icon =
+    level === "success" ? CheckCircle2 : level === "error" ? AlertTriangle : Info;
+  return (
+    <div className={`toast toast-${level}`} role="status">
+      <Icon size={16} className="toast-icon" />
+      <span className="toast-text">{message}</span>
+      <IconButton title="close" className="toast-close" onClick={onClose}>
+        <X size={13} />
+      </IconButton>
+    </div>
+  );
+}
+
+export function Modal({
+  title,
+  children,
+  footer,
+  onClose,
+}: {
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  onClose?: () => void;
+}) {
+  return (
+    <div
+      className="modal-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose?.();
+      }}
+    >
+      <div className="modal" role="dialog" aria-modal="true">
+        <div className="modal-head">
+          <h3>{title}</h3>
+          {onClose ? (
+            <IconButton title="close" onClick={onClose}>
+              <X size={15} />
+            </IconButton>
+          ) : null}
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer ? <div className="modal-foot">{footer}</div> : null}
+      </div>
+    </div>
+  );
+}
