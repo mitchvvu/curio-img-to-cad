@@ -35,6 +35,7 @@
   "preview": {
     "title": "预览",
     "original": "原图",
+    "close": "关闭",
     "clean": "清理",
     "vector": "矢量",
     "emptyTitle": "拖入手写签名图片",
@@ -181,7 +182,8 @@
     "paramsReset": "清理参数已恢复为推荐值。",
     "noInk": "未检测到可描摹的墨迹，请调整阈值或清理参数。",
     "needImage": "请先载入图片。",
-    "busy": "正在处理上一张图片，请稍候。"
+    "busy": "正在处理上一张图片，请稍候。",
+    "closed": "已关闭当前图片，可重新选择。"
   },
   "error": {
     "loadTitle": "无法打开图片",

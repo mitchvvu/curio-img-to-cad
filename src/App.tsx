@@ -692,6 +692,25 @@ function AppShell({
     setParams((current) => ({ ...current, ...patch }));
   }, []);
 
+  const handleCloseImage = useCallback(() => {
+    if (busyRef.current) {
+      showToastRef.current("toast.busy", undefined, "info");
+      return;
+    }
+    cleanQueueRef.current = null;
+    lastCleanKeyRef.current = "";
+    setLoaded(null);
+    setClean(null);
+    setVector(null);
+    setVectorMeta(null);
+    setLastExport(null);
+    setView("original");
+    setStep(0);
+    setParams(DEFAULT_PARAMS);
+    setStatus({ key: "status.idle" });
+    showToastRef.current("toast.closed", undefined, "info");
+  }, []);
+
   const handleStep = useCallback((next: Step) => {
     if ((next === 1 || next === 2) && !loadedRef.current) {
       showToastRef.current("toast.needImage", undefined, "info");
@@ -785,6 +804,7 @@ function AppShell({
         onToggleTheme={() => setThemeMode(dark ? "light" : "dark")}
         lang={lang}
         onLanguageChange={onLanguageChange}
+        onOpenSettings={() => handleStep("settings")}
         currentLabel={currentLabel}
       />
 
@@ -815,6 +835,7 @@ function AppShell({
                 onViewChange={setView}
                 onChoose={handleOpen}
                 onGenerate={handleGenerate}
+                onCloseImage={handleCloseImage}
                 onStep={handleStep}
                 busy={busy}
                 dragOver={dragOver}

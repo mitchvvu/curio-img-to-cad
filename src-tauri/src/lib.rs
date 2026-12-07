@@ -57,6 +57,10 @@ async fn load_image(path: String, state: tauri::State<'_, AppState>) -> Result<L
         let source = PathBuf::from(path);
         let (loaded, clean) =
             image_ops::load_image(&source, &cache).map_err(|error| error.payload())?;
+        let histogram: Vec<u32> = image_ops::histogram(&loaded.gray)
+            .iter()
+            .map(|count| (*count).min(u32::MAX as u64) as u32)
+            .collect();
         let output_width = image_ops::suggested_output_width_mm(
             loaded.dpi,
             (loaded.width, loaded.height),
@@ -80,6 +84,7 @@ async fn load_image(path: String, state: tauri::State<'_, AppState>) -> Result<L
             working_size: [loaded.width, loaded.height],
             levels_black: clean.levels.0,
             levels_white: clean.levels.1,
+            histogram,
         };
         let mut guard = session.lock().map_err(|_| lock_error())?;
         guard.loaded = Some(loaded);

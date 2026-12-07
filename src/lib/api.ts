@@ -15,6 +15,7 @@ export type LoadPayload = {
   workingSize: [number, number];
   levelsBlack: number;
   levelsWhite: number;
+  histogram: number[];
 };
 
 export type CleanPayload = {

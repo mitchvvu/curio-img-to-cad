@@ -35,6 +35,7 @@
   "preview": {
     "title": "Preview",
     "original": "Original",
+    "close": "Close",
     "clean": "Clean",
     "vector": "Vector",
     "emptyTitle": "Drop a signature image",
@@ -181,7 +182,8 @@
     "paramsReset": "Cleanup settings restored to recommended values.",
     "noInk": "No traceable ink found. Adjust the threshold or cleanup settings.",
     "needImage": "Load an image first.",
-    "busy": "Still processing the previous image. Please wait."
+    "busy": "Still processing the previous image. Please wait.",
+    "closed": "Image closed. Choose another one."
   },
   "error": {
     "loadTitle": "Could not open image",

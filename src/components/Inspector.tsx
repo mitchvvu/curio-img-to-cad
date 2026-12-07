@@ -2,10 +2,8 @@ import {
   AlertTriangle,
   Download,
   FolderOpen,
-  Image as ImageIcon,
   Info,
   RefreshCw,
-  RotateCcw,
   Wand2,
 } from "lucide-react";
 
@@ -97,23 +95,6 @@ export function Inspector({
 
   return (
     <aside className="inspector">
-      <header className="inspector-head">
-        <span className="inspector-title">{t("inspector.title")}</span>
-        <span className="step-chip">
-          {t("inspector.step", { current: step + 1, total: 3 })}
-        </span>
-        <span className="inspector-head-spacer" />
-        {step === 0 ? (
-          <IconButton
-            title={t("inspector.resetClean")}
-            disabled={!loaded || locked}
-            onClick={onResetClean}
-          >
-            <RotateCcw size={14} />
-          </IconButton>
-        ) : null}
-      </header>
-
       <div className="inspector-scroll">
         {step === 0 ? (
           <>
@@ -133,26 +114,6 @@ export function Inspector({
                   onChange({ cleanMode: next, fill: next === "auto" });
                 }}
               />
-              <p className="card-desc">
-                {params.cleanMode === "auto"
-                  ? t("clean.descAuto")
-                  : t("clean.descManual")}
-              </p>
-
-              <div className="layers-diagram">
-                <div className="layer-box layer-back">
-                  <ImageIcon size={12} />
-                  <span>{t("clean.originalLayer")}</span>
-                </div>
-                <div className="layer-box layer-front">
-                  <Wand2 size={12} />
-                  <span>{t("clean.blurLayer")}</span>
-                </div>
-                <div className="blend-label">
-                  <small>{t("clean.blend")}</small>
-                  <span>{t("clean.blendValue")}</span>
-                </div>
-              </div>
 
               <Slider
                 label={t("clean.blur")}
@@ -189,6 +150,9 @@ export function Inspector({
                 white={params.whitePoint}
                 min={0}
                 max={255}
+                histogram={
+                  params.cleanMode === "manual" ? loaded?.histogram : undefined
+                }
                 readOnly={params.cleanMode === "auto"}
                 disabled={!loaded || cleanLocked}
                 onChange={(black, white) =>
@@ -251,7 +215,7 @@ export function Inspector({
             <Card>
               <div className="card-title-row">
                 <h3>{t("vector.title")}</h3>
-                <span className="badge badge-muted">{t("vector.badge")}</span>
+                <span className="badge">{t("vector.badge")}</span>
               </div>
 
               <Segmented

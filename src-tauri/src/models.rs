@@ -117,6 +117,7 @@ pub struct LoadPayload {
     pub working_size: [u32; 2],
     pub levels_black: u8,
     pub levels_white: u8,
+    pub histogram: Vec<u32>,
 }
 
 #[derive(Debug, Serialize, Clone)]

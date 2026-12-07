@@ -4,6 +4,7 @@ import {
   ImagePlus,
   Maximize,
   PenLine,
+  X,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -21,6 +22,7 @@ export function PreviewPane({
   onViewChange,
   onChoose,
   onGenerate,
+  onCloseImage,
   onStep,
   busy,
   dragOver,
@@ -33,6 +35,7 @@ export function PreviewPane({
   onViewChange: (view: View) => void;
   onChoose: () => void;
   onGenerate: () => void;
+  onCloseImage: () => void;
   onStep: (step: Step) => void;
   busy: Busy;
   dragOver: boolean;
@@ -106,8 +109,8 @@ export function PreviewPane({
                     onStep(1);
                     return;
                   }
-                  onViewChange(tab.key);
                   onStep(tab.key === "vector" ? 1 : 0);
+                  onViewChange(tab.key);
                 }}
               >
                 {tab.label}
@@ -140,6 +143,18 @@ export function PreviewPane({
               {t("preview.fit")}
             </button>
           </div>
+        ) : null}
+
+        {loaded ? (
+          <button
+            type="button"
+            className="fit-btn fit-btn-danger"
+            onClick={onCloseImage}
+            disabled={busy !== null}
+          >
+            <X size={13} />
+            {t("preview.close")}
+          </button>
         ) : null}
       </header>
 

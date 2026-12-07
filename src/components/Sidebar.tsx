@@ -2,9 +2,6 @@ import {
   Check,
   FileOutput,
   PenTool,
-  Settings2,
-  ShieldCheck,
-  Sparkles,
   Wand2,
 } from "lucide-react";
 
@@ -87,40 +84,6 @@ export function Sidebar({
           );
         })}
       </nav>
-
-      <div className="sidebar-section-head nav-secondary-head">
-        <span>{t("nav.settings")}</span>
-      </div>
-
-      <button
-        type="button"
-        className={`nav-item nav-item-compact ${step === "settings" ? "is-active" : ""}`}
-        onClick={() => onSelect("settings")}
-      >
-        <span className="nav-icon">
-          <Settings2 size={16} />
-        </span>
-        <span className="nav-copy">
-          <span className="nav-title">{t("nav.settings")}</span>
-          <span className="nav-desc">{t("nav.settingsDesc")}</span>
-        </span>
-      </button>
-
-      <div className="sidebar-tip">
-        <div className="sidebar-tip-head">
-          <Sparkles size={13} />
-          <span>{t("sidebar.tipsTitle")}</span>
-        </div>
-        <p>{t("sidebar.tipsBody")}</p>
-        <div className="sidebar-tip-sep" />
-        <div className="sidebar-tip-local">
-          <ShieldCheck size={13} />
-          <div>
-            <span>{t("sidebar.local")}</span>
-            <small>{t("sidebar.localDesc")}</small>
-          </div>
-        </div>
-      </div>
 
       <div className="sidebar-spacer" />
 

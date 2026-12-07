@@ -274,7 +274,7 @@ fn read_jpeg_dpi(bytes: &[u8]) -> Option<(f64, f64)> {
 // ---------------------------------------------------------------------------
 // Clean-up
 
-fn histogram(gray: &[u8]) -> [u64; 256] {
+pub fn histogram(gray: &[u8]) -> [u64; 256] {
     let mut hist = [0u64; 256];
     for &value in gray {
         hist[value as usize] += 1;

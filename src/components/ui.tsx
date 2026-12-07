@@ -158,6 +158,7 @@ export function LevelsSlider({
   min = 0,
   max = 255,
   hint,
+  histogram,
   disabled,
   readOnly,
   onChange,
@@ -168,6 +169,7 @@ export function LevelsSlider({
   min?: number;
   max?: number;
   hint?: string;
+  histogram?: number[];
   disabled?: boolean;
   readOnly?: boolean;
   onChange: (black: number, white: number) => void;
@@ -213,6 +215,28 @@ export function LevelsSlider({
 
   const percent = (value: number) =>
     max > min ? ((value - min) / (max - min)) * 100 : 0;
+
+  const hasHistogram = Array.isArray(histogram) && histogram.length > 0;
+  let histogramArea = "";
+  let rangeLeft = 0;
+  let rangeWidth = 0;
+  if (hasHistogram) {
+    const bins = histogram as number[];
+    const peak = Math.max(...bins, 1);
+    const span = 256;
+    const last = Math.max(1, bins.length - 1);
+    const points = bins.map((count, index) => {
+      const x = (index / last) * span;
+      const ratio = Math.sqrt(Math.max(0, count) / peak);
+      const y = 100 - ratio * 100;
+      return `${x.toFixed(2)},${y.toFixed(2)}`;
+    });
+    histogramArea = `0,100 ${points.join(" ")} ${span},100`;
+    const toX = (value: number) => (value / 255) * span;
+    rangeLeft = toX(black);
+    rangeWidth = Math.max(0, toX(white) - rangeLeft);
+  }
+
   const startDrag =
     (kind: "black" | "white") => (event: ReactPointerEvent<HTMLButtonElement>) => {
       if (!interactive) return;
@@ -258,6 +282,20 @@ export function LevelsSlider({
           onPointerDown={startDrag("white")}
         />
       </div>
+      {hasHistogram ? (
+        <div className="levels-histogram" aria-hidden="true">
+          <svg viewBox="0 0 256 100" preserveAspectRatio="none">
+            <rect
+              className="levels-histogram-range"
+              x={rangeLeft}
+              y={0}
+              width={rangeWidth}
+              height={100}
+            />
+            <polygon className="levels-histogram-area" points={histogramArea} />
+          </svg>
+        </div>
+      ) : null}
       {hint ? <p className="field-hint">{hint}</p> : null}
     </div>
   );
@@ -321,8 +359,17 @@ export function Segmented({
   onChange: (value: string) => void;
   className?: string;
 }) {
+  const index = Math.max(
+    0,
+    options.findIndex((option) => option.value === value),
+  );
+  const style = {
+    "--seg-count": options.length,
+    "--seg-index": index,
+  } as CSSProperties;
   return (
-    <div className={`segmented ${className}`}>
+    <div className={`segmented ${className}`} style={style}>
+      <span className="segment-thumb" aria-hidden="true" />
       {options.map((option) => (
         <button
           key={option.value}
