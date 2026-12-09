@@ -1,6 +1,6 @@
 [package]
 name = "curio-trace"
-version = "1.0.0"
+version = "0.5.0"
 description = "Signature image cleanup, vector tracing and CAD export"
 authors = ["Curio"]
 edition = "2021"

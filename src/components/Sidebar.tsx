@@ -8,7 +8,7 @@ import {
 import { useI18n } from "../i18n";
 import type { Step } from "../lib/types";
 
-const VERSION = "1.0.0";
+const VERSION = "0.5.0";
 
 export function Sidebar({
   step,

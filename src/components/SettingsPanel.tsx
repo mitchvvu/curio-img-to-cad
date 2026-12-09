@@ -4,7 +4,7 @@ import { LOCALES, useI18n } from "../i18n";
 import type { ThemeMode } from "../lib/types";
 import { Card, Logo, Segmented } from "./ui";
 
-const VERSION = "1.0.0";
+const VERSION = "0.5.0";
 
 export function SettingsPanel({
   themeMode,
