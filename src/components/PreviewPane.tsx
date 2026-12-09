@@ -11,10 +11,11 @@ import {
 
 import { useI18n } from "../i18n";
 import { assetUrl, type CleanPayload, type LoadPayload, type VectorPayload } from "../lib/api";
-import type { Busy, Step, View } from "../lib/types";
-import { Button, IconButton, Spinner } from "./ui";
+import type { Busy, Step, ToastLevel, View } from "../lib/types";
+import { Button, IconButton, Spinner, ToastView } from "./ui";
 
 export function PreviewPane({
+  step,
   loaded,
   clean,
   vector,
@@ -27,7 +28,11 @@ export function PreviewPane({
   busy,
   dragOver,
   vectorStale,
+  toastMessage,
+  toastLevel,
+  onToastClose,
 }: {
+  step: 0 | 1 | 2;
   loaded: LoadPayload | null;
   clean: CleanPayload | null;
   vector: VectorPayload | null;
@@ -40,6 +45,9 @@ export function PreviewPane({
   busy: Busy;
   dragOver: boolean;
   vectorStale: boolean;
+  toastMessage: string | null;
+  toastLevel: ToastLevel;
+  onToastClose: () => void;
 }) {
   const { t } = useI18n();
   const [zoom, setZoom] = useState(1);
@@ -82,11 +90,13 @@ export function PreviewPane({
   const showBusy = busy !== null && busy.kind !== "clean";
   const canZoom = Boolean(loaded) && Boolean(imagePath);
 
-  const tabs: { key: View; label: string }[] = [
-    { key: "original", label: t("preview.original") },
-    { key: "clean", label: t("preview.clean") },
-    { key: "vector", label: t("preview.vector") },
-  ];
+  const tabs: { key: View; label: string }[] =
+    step === 0
+      ? [
+          { key: "original", label: t("preview.original") },
+          { key: "clean", label: t("preview.clean") },
+        ]
+      : [{ key: "vector", label: t("preview.vector") }];
 
   return (
     <section className="preview-card">
@@ -103,15 +113,7 @@ export function PreviewPane({
                 key={tab.key}
                 type="button"
                 className={`preview-tab ${view === tab.key ? "is-active" : ""}`}
-                onClick={() => {
-                  if (tab.key === "vector" && !vector) {
-                    onViewChange("vector");
-                    onStep(1);
-                    return;
-                  }
-                  onStep(tab.key === "vector" ? 1 : 0);
-                  onViewChange(tab.key);
-                }}
+                onClick={() => onViewChange(tab.key)}
               >
                 {tab.label}
               </button>
@@ -157,6 +159,16 @@ export function PreviewPane({
           </button>
         ) : null}
       </header>
+
+      {toastMessage ? (
+        <div className="preview-toast">
+          <ToastView
+            message={toastMessage}
+            level={toastLevel}
+            onClose={onToastClose}
+          />
+        </div>
+      ) : null}
 
       <div
         className={`preview-canvas ${zoom > 1 ? "is-zoomed" : ""}`}
@@ -268,13 +280,12 @@ export function PreviewPane({
               <ImagePlus size={12} />
               <span>{loaded.fileName}</span>
             </span>
-            <span className="chip">{loaded.imageSizeText}</span>
           </div>
         ) : null}
 
         {loaded ? (
           <div className="canvas-chips canvas-chips-right">
-            <span className="chip">{viewLabel}</span>
+            <span className="chip">{loaded.imageSizeText}</span>
           </div>
         ) : null}
 

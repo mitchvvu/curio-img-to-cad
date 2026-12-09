@@ -598,8 +598,8 @@ pub fn clean_gray(
             cleaned[index] = working[index] * (1.0 - alpha) + divided * alpha;
         }
 
-        // Auto mode: read the black/white points, trim 20% off each end,
-        // then use that segment as the final levels.
+        // Auto mode: read the black/white points, take their midpoint, then
+        // use midpoint ± 10 as the final levels.
         if levels.is_none() {
             let mut bytes = vec![0u8; cleaned.len()];
             for (index, value) in cleaned.iter().enumerate() {
@@ -609,10 +609,9 @@ pub fn clean_gray(
             let total = bytes.len() as u64;
             let auto_black = percentile(&hist, total, 0.01);
             let auto_white = percentile(&hist, total, 0.97);
-            let span = (auto_white - auto_black).max(1.0);
-            let trim = (span * 0.2).round();
-            let low = (auto_black + trim).round().clamp(0.0, 254.0);
-            let high = (auto_white - trim).round().clamp(low + 1.0, 255.0);
+            let mid = ((auto_black + auto_white) * 0.5).round();
+            let low = (mid - 10.0).clamp(0.0, 254.0);
+            let high = (mid + 10.0).clamp(low + 1.0, 255.0);
             apply_levels(&mut cleaned, low, high);
             applied_levels = (low as u8, high as u8);
         }

@@ -20,8 +20,7 @@
     "tipsTitle": "Processing tip",
     "tipsBody": "The background layer uses Divide blending to flatten paper shadows and uneven lighting.",
     "local": "Local processing",
-    "localDesc": "Images never leave this device",
-    "engineReady": "Engine ready"
+    "localDesc": "Images never leave this device"
   },
   "titlebar": {
     "editor": "Editor",
@@ -72,7 +71,7 @@
     "blurAutoHint": "Auto mode derives this from the thickest stroke in the image. Read-only.",
     "levels": "Levels",
     "levelsHint": "Drag the two handles to set black and white points: deepen ink and lift the paper.",
-    "levelsAutoHint": "Auto mode reads the black and white points, trims 20% from each end, and uses that as the final levels. Read-only.",
+    "levelsAutoHint": "Auto mode takes the midpoint of the black and white points, then uses midpoint ± 10 as the final levels. Read-only.",
     "fill": "Stroke fill",
     "fillHint": "Removes ink before blurring so thick strokes are not hollowed out.",
     "invert": "Invert ink",

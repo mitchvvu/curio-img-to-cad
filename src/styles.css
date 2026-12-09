@@ -4,18 +4,18 @@
   --bg-soft: #efeff3;
   --panel: #ffffff;
   --panel-soft: #fafafb;
-  --hover: #f1f1f4;
+  --hover: #e9e9ef;
   --border: #ebebef;
   --border-strong: #dfdfe5;
   --divider: #f0f0f3;
   --text: #17171b;
   --text-2: #6e6e79;
   --text-3: #a0a0ab;
-  --accent: #f97316;
-  --accent-strong: #ea580c;
-  --accent-hover: #ea6a0c;
-  --accent-soft: #fff2e8;
-  --accent-border: #ffd8c0;
+  --accent: #ff542d;
+  --accent-strong: #e63d15;
+  --accent-hover: #f0441c;
+  --accent-soft: #ffefe9;
+  --accent-border: #ffc9b8;
   --track: #e9e9ee;
   --seg-bg: #e9e9ee;
   --canvas: #fafafb;
@@ -49,11 +49,11 @@
   --text: #f2f2f4;
   --text-2: #a3a3ae;
   --text-3: #71717c;
-  --accent: #fb8a4c;
-  --accent-strong: #ffa06b;
-  --accent-hover: #ff9d63;
-  --accent-soft: #2b1d13;
-  --accent-border: #4a2f1e;
+  --accent: #ff6a4a;
+  --accent-strong: #ff9177;
+  --accent-hover: #ff7f63;
+  --accent-soft: #2c1a15;
+  --accent-border: #4d2a21;
   --track: #34343c;
   --seg-bg: #141418;
   --canvas: #141417;
@@ -231,27 +231,6 @@ select {
   font-size: 13px;
   font-weight: 650;
   letter-spacing: -0.1px;
-}
-
-.titlebar-crumbs {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  margin-left: 8px;
-  font-size: 11.5px;
-}
-
-.crumb-muted {
-  color: var(--text-3);
-}
-
-.crumb-current {
-  color: var(--text-2);
-}
-
-.crumb-sep {
-  color: var(--text-3);
-  opacity: 0.7;
 }
 
 .titlebar-spacer {
@@ -525,8 +504,15 @@ select {
 
 .nav-check {
   margin-left: auto;
-  color: var(--success);
-  opacity: 0.85;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #16a34a;
+  color: #fff;
+  opacity: 1;
 }
 
 .nav-secondary-head {
@@ -614,20 +600,6 @@ select {
   padding: 10px 3px 10px;
 }
 
-.engine-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  background: var(--panel);
-  border: 1px solid var(--border);
-  font-size: 10.5px;
-  color: var(--text-2);
-  box-shadow: var(--shadow-xs);
-}
-
 .engine-dot {
   width: 6px;
   height: 6px;
@@ -648,6 +620,7 @@ select {
   flex: 1;
   min-width: 0;
   min-height: 0;
+  position: relative;
   display: flex;
   flex-direction: column;
   background: var(--panel);
@@ -2090,6 +2063,25 @@ input[type="range"]:disabled {
 
 /* ------------------------------------------------------------------ */
 /* Toast and modal                                                    */
+
+.preview-toast {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  max-width: 92%;
+  pointer-events: none;
+}
+
+.preview-toast .toast {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  animation: none;
+  pointer-events: auto;
+}
 
 .toast {
   position: fixed;
