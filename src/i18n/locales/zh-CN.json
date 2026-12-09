@@ -118,19 +118,18 @@
     "width": "宽度",
     "height": "高度",
     "heightPending": "生成矢量后计算",
-    "lineWeight": "线宽",
     "sizeNote": "按路径包围盒缩放，原点位于左下角。轮廓模式同时输出实体填充。",
     "formatTitle": "文件格式",
     "dxf": "DXF",
     "dwg": "DWG",
     "dxfDesc": "开放 CAD 交换格式，几乎任何 CAD / 激光软件都能直接打开。",
-    "dwgDesc": "AutoCAD 原生格式，适合在 AutoCAD 中继续编辑；无需安装 AutoCAD。",
+    "dwgDesc": "AutoCAD 原生格式，适合在 AutoCAD 中继续编辑。",
     "action": "导出 {{format}}",
     "staleNote": "导出前会自动按当前参数重新描摹",
     "openFolder": "打开导出文件夹",
     "lastExport": "最近导出：{{name}}",
-    "dxfNote": "DXF 使用 R2013 / AC1027，单位毫米，可直接导入 CAD。",
-    "dwgNote": "DWG 由内置写入器直接生成（R2013 / AC1027），无需安装 AutoCAD。"
+    "dxfNote": "DXF 使用 R2010 / AC1024，单位毫米，可直接导入 CAD。",
+    "dwgNote": "DWG 由内置写入器直接生成（R2010 / AC1024）。"
   },
   "settings": {
     "title": "设置",

@@ -40,7 +40,6 @@ export type Params = {
   autoThreshold: boolean;
   threshold: number;
   outputWidth: number;
-  lineWeight: number;
   format: "dxf" | "dwg";
 };
 
@@ -376,18 +375,6 @@ export function Inspector({
                     : t("export.heightPending")}
                 </div>
               </div>
-
-              <Slider
-                label={t("export.lineWeight")}
-                value={params.lineWeight}
-                min={0.05}
-                max={2}
-                step={0.05}
-                decimals={2}
-                unit=" mm"
-                disabled={!loaded || locked}
-                onChange={(value) => onChange({ lineWeight: value })}
-              />
 
               <p className="card-footnote">{t("export.sizeNote")}</p>
             </Card>

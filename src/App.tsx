@@ -46,7 +46,6 @@ const DEFAULT_PARAMS: Params = {
   autoThreshold: true,
   threshold: 160,
   outputWidth: 100,
-  lineWeight: 0.25,
   format: "dxf",
 };
 
@@ -623,7 +622,6 @@ function AppShell({
         path: target,
         format: current.format,
         widthMm: current.outputWidth,
-        lineWeightMm: current.lineWeight,
       });
       setLastExport(result);
       setStatus({

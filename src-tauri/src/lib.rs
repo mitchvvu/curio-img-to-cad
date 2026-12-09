@@ -213,7 +213,6 @@ async fn export_cad(
     path: String,
     format: String,
     width_mm: f64,
-    line_weight_mm: f64,
     state: tauri::State<'_, AppState>,
 ) -> Result<ExportPayload, String> {
     let session = state.session.clone();
@@ -225,9 +224,9 @@ async fn export_cad(
             .ok_or_else(|| "no_vector|".to_string())?;
         let target = PathBuf::from(path);
         let outcome = if format.eq_ignore_ascii_case("dwg") {
-            cad_export::export_dwg(vector, &target, width_mm, line_weight_mm)
+            cad_export::export_dwg(vector, &target, width_mm)
         } else {
-            cad_export::export_dxf(vector, &target, width_mm, line_weight_mm)
+            cad_export::export_dxf(vector, &target, width_mm)
         }
         .map_err(|error| error.payload())?;
         Ok(cad_export::to_export_payload(outcome))

@@ -80,7 +80,6 @@ export type ExportRequest = {
   path: string;
   format: "dxf" | "dwg";
   widthMm: number;
-  lineWeightMm: number;
 };
 
 export const api = {

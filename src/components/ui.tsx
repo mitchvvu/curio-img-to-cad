@@ -22,8 +22,8 @@ export function Logo({ size = 24 }: { size?: number }) {
     >
       <defs>
         <linearGradient id="curio-logo" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#FF9A5A" />
-          <stop offset="1" stopColor="#F2640A" />
+          <stop offset="0" stopColor="#ff6a4a" />
+          <stop offset="1" stopColor="#ff542d" />
         </linearGradient>
       </defs>
       <rect x="40" y="40" width="944" height="944" rx="210" fill="url(#curio-logo)" />
