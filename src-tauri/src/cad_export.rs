@@ -10,11 +10,6 @@ use acadrust::{
 
 use crate::models::{AppError, ExportPayload, VectorResult};
 
-const VALID_LINEWEIGHTS: [i32; 24] = [
-    0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120, 140, 158,
-    200, 211,
-];
-
 #[derive(Debug, Clone)]
 pub struct ExportOutcome {
     pub path: PathBuf,
@@ -24,14 +19,6 @@ pub struct ExportOutcome {
     pub entities: usize,
     pub backend: String,
     pub elapsed_ms: u64,
-}
-
-fn nearest_lineweight(value: i32) -> i32 {
-    let value = value.clamp(0, 211);
-    *VALID_LINEWEIGHTS
-        .iter()
-        .min_by_key(|candidate| (*candidate - value).abs())
-        .unwrap_or(&25)
 }
 
 fn clean_points(points: &[[f64; 2]]) -> Vec<[f64; 2]> {
@@ -71,21 +58,16 @@ fn signed_area(points: &[[f64; 2]]) -> f64 {
 }
 
 /// Add the layers that exported geometry is placed on.
-fn add_layers(document: &mut CadDocument, lineweight: i32) {
+fn add_layers(document: &mut CadDocument) {
     for name in ["CENTERLINE", "OUTLINE", "FILL"] {
         let mut layer = Layer::new(name);
         layer.color = Color::WHITE;
-        layer.line_weight = LineWeight::from_value(lineweight as i16);
+        layer.line_weight = LineWeight::Default;
         let _ = document.layers.add(layer);
     }
 }
 
-fn polyline_entity(
-    layer: &str,
-    points: &[[f64; 2]],
-    closed: bool,
-    lineweight: i32,
-) -> LwPolyline {
+fn polyline_entity(layer: &str, points: &[[f64; 2]], closed: bool) -> LwPolyline {
     let mut polyline = LwPolyline::from_points(
         points
             .iter()
@@ -95,7 +77,7 @@ fn polyline_entity(
     polyline.is_closed = closed;
     polyline.common.layer = layer.to_string();
     polyline.common.color = Color::ByLayer;
-    polyline.common.line_weight = LineWeight::from_value(lineweight as i16);
+    polyline.common.line_weight = LineWeight::ByLayer;
     polyline
 }
 
@@ -110,14 +92,14 @@ fn polygon_path(points: &[[f64; 2]], external: bool) -> BoundaryPath {
     path
 }
 
-fn hatch_entity(outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>], lineweight: i32) -> Option<Hatch> {
+fn hatch_entity(outer: &[[f64; 2]], holes: &[Vec<[f64; 2]>]) -> Option<Hatch> {
     if outer.len() < 3 {
         return None;
     }
     let mut hatch = Hatch::solid();
     hatch.common.layer = "FILL".to_string();
     hatch.common.color = Color::ByLayer;
-    hatch.common.line_weight = LineWeight::from_value(lineweight as i16);
+    hatch.common.line_weight = LineWeight::ByLayer;
     hatch.style = HatchStyleType::Normal;
     hatch.add_path(polygon_path(outer, true));
     for hole in holes {
@@ -148,7 +130,6 @@ impl Transform {
 fn build_document(
     result: &VectorResult,
     width_mm: f64,
-    line_weight_mm: f64,
 ) -> Result<(CadDocument, f64, f64, usize), AppError> {
     if result.paths.is_empty() {
         return Err(AppError::plain("no_vector"));
@@ -178,17 +159,16 @@ fn build_document(
         height_mm,
     };
 
-    let lineweight = nearest_lineweight((line_weight_mm * 100.0).round() as i32);
     let layer = if result.mode == "centerline" {
         "CENTERLINE"
     } else {
         "OUTLINE"
     };
 
-    let mut document = CadDocument::with_version(DxfVersion::AC1027);
+    let mut document = CadDocument::with_version(DxfVersion::AC1024);
     document.header.insertion_units = 4; // millimetres
     document.header.measurement = 1; // metric
-    add_layers(&mut document, lineweight);
+    add_layers(&mut document);
 
     let mut entity_count = 0usize;
     let mut transformed: Vec<Vec<[f64; 2]>> = Vec::with_capacity(result.paths.len());
@@ -201,7 +181,6 @@ fn build_document(
                     layer,
                     &points,
                     path.closed,
-                    lineweight,
                 )))
                 .map_err(|error| AppError::new("dxf_failed", error.to_string()))?;
             entity_count += 1;
@@ -235,7 +214,7 @@ fn build_document(
                 }
                 holes.push(hole);
             }
-            if let Some(hatch) = hatch_entity(&outer, &holes, lineweight) {
+            if let Some(hatch) = hatch_entity(&outer, &holes) {
                 document
                     .add_entity(EntityType::Hatch(Box::new(hatch)))
                     .map_err(|error| AppError::new("dxf_failed", error.to_string()))?;
@@ -254,7 +233,6 @@ pub fn export_dxf(
     result: &VectorResult,
     destination: &Path,
     width_mm: f64,
-    line_weight_mm: f64,
 ) -> Result<ExportOutcome, AppError> {
     let started = Instant::now();
     let target = with_extension(destination, "dxf");
@@ -262,7 +240,7 @@ pub fn export_dxf(
         fs::create_dir_all(parent)?;
     }
     let (document, actual_width, actual_height, entities) =
-        build_document(result, width_mm, line_weight_mm)?;
+        build_document(result, width_mm)?;
     let content = DxfWriter::new(&document)
         .write_to_vec()
         .map_err(|error| AppError::new("dxf_failed", error.to_string()))?;
@@ -282,7 +260,6 @@ pub fn export_dwg(
     result: &VectorResult,
     destination: &Path,
     width_mm: f64,
-    line_weight_mm: f64,
 ) -> Result<ExportOutcome, AppError> {
     let started = Instant::now();
     let target = with_extension(destination, "dwg");
@@ -290,7 +267,7 @@ pub fn export_dwg(
         fs::create_dir_all(parent)?;
     }
     let (document, actual_width, actual_height, entities) =
-        build_document(result, width_mm, line_weight_mm)?;
+        build_document(result, width_mm)?;
     DwgWriter::write_to_file(&target, &document)
         .map_err(|error| AppError::new("dwg_failed", error.to_string()))?;
     Ok(ExportOutcome {

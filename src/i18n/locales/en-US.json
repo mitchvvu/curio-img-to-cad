@@ -1,7 +1,7 @@
 {
   "_meta": { "label": "English", "short": "EN" },
   "app": {
-    "name": "Curio Trace",
+    "name": "Curio LineTrace",
     "tagline": "Signature image to CAD"
   },
   "nav": {
@@ -20,8 +20,7 @@
     "tipsTitle": "Processing tip",
     "tipsBody": "The background layer uses Divide blending to flatten paper shadows and uneven lighting.",
     "local": "Local processing",
-    "localDesc": "Images never leave this device",
-    "engineReady": "Engine ready"
+    "localDesc": "Images never leave this device"
   },
   "titlebar": {
     "editor": "Editor",
@@ -72,7 +71,7 @@
     "blurAutoHint": "Auto mode derives this from the thickest stroke in the image. Read-only.",
     "levels": "Levels",
     "levelsHint": "Drag the two handles to set black and white points: deepen ink and lift the paper.",
-    "levelsAutoHint": "Auto mode reads the black and white points, trims 20% from each end, and uses that as the final levels. Read-only.",
+    "levelsAutoHint": "Auto mode takes the midpoint of the black and white points, then uses midpoint ± 10 as the final levels. Read-only.",
     "fill": "Stroke fill",
     "fillHint": "Removes ink before blurring so thick strokes are not hollowed out.",
     "invert": "Invert ink",
@@ -119,19 +118,18 @@
     "width": "Width",
     "height": "Height",
     "heightPending": "Calculated after tracing",
-    "lineWeight": "Line weight",
     "sizeNote": "Scaled by the path bounding box with the origin at the bottom-left. Outline mode also writes solid fills.",
     "formatTitle": "File format",
     "dxf": "DXF",
     "dwg": "DWG",
     "dxfDesc": "Open CAD exchange format, readable by almost every CAD and laser application.",
-    "dwgDesc": "Native AutoCAD format for further editing; no AutoCAD installation required.",
+    "dwgDesc": "Native AutoCAD format for further editing.",
     "action": "Export {{format}}",
     "staleNote": "The vector is regenerated with current settings before export",
     "openFolder": "Open export folder",
     "lastExport": "Last export: {{name}}",
-    "dxfNote": "DXF uses R2013 / AC1027 with millimetre units and imports directly into CAD.",
-    "dwgNote": "DWG is written natively (R2013 / AC1027) without requiring AutoCAD."
+    "dxfNote": "DXF uses R2010 / AC1024 with millimetre units and imports directly into CAD.",
+    "dwgNote": "DWG is written natively (R2010 / AC1024)."
   },
   "settings": {
     "title": "Settings",

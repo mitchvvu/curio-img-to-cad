@@ -8,7 +8,7 @@ import {
 import { useI18n } from "../i18n";
 import type { Step } from "../lib/types";
 
-const VERSION = "1.0.0";
+const VERSION = "0.5.0";
 
 export function Sidebar({
   step,
@@ -77,7 +77,7 @@ export function Sidebar({
                 <span className="nav-title">{item.title}</span>
                 <span className="nav-desc">{item.description}</span>
               </span>
-              {item.done && !active ? (
+              {item.done ? (
                 <Check size={14} className="nav-check" />
               ) : null}
             </button>
@@ -88,10 +88,6 @@ export function Sidebar({
       <div className="sidebar-spacer" />
 
       <div className="sidebar-foot">
-        <div className="engine-chip">
-          <span className="engine-dot" />
-          <span>{t("sidebar.engineReady")}</span>
-        </div>
         <span className="sidebar-version">v{VERSION}</span>
       </div>
     </aside>

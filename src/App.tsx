@@ -9,7 +9,7 @@ import { PreviewPane } from "./components/PreviewPane";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { Sidebar } from "./components/Sidebar";
 import { TitleBar } from "./components/TitleBar";
-import { Button, Modal, ToastView } from "./components/ui";
+import { Button, Modal } from "./components/ui";
 import {
   detectLocale,
   I18nProvider,
@@ -46,7 +46,6 @@ const DEFAULT_PARAMS: Params = {
   autoThreshold: true,
   threshold: 160,
   outputWidth: 100,
-  lineWeight: 0.25,
   format: "dxf",
 };
 
@@ -623,7 +622,6 @@ function AppShell({
         path: target,
         format: current.format,
         widthMm: current.outputWidth,
-        lineWeightMm: current.lineWeight,
       });
       setLastExport(result);
       setStatus({
@@ -703,7 +701,7 @@ function AppShell({
     }
     setStep(next);
     if (next === 0 && loadedRef.current) setView("clean");
-    if (next === 1 && vectorRef.current) setView("vector");
+    if ((next === 1 || next === 2) && loadedRef.current) setView("vector");
   }, []);
 
   // Effects ----------------------------------------------------------------
@@ -763,15 +761,6 @@ function AppShell({
     return () => window.clearTimeout(toastTimer.current);
   }, []);
 
-  const currentLabel =
-    step === "settings"
-      ? t("nav.settings")
-      : step === 0
-        ? t("nav.clean")
-        : step === 1
-          ? t("nav.vector")
-          : t("nav.export");
-
   const inspectorStep = step === "settings" ? 0 : step;
 
   return (
@@ -783,7 +772,6 @@ function AppShell({
         lang={lang}
         onLanguageChange={onLanguageChange}
         onOpenSettings={() => handleStep("settings")}
-        currentLabel={currentLabel}
       />
 
       <div className="app-body">
@@ -806,6 +794,7 @@ function AppShell({
           ) : (
             <>
               <PreviewPane
+                step={step as 0 | 1 | 2}
                 loaded={loaded}
                 clean={clean}
                 vector={vector}
@@ -818,6 +807,9 @@ function AppShell({
                 busy={busy}
                 dragOver={dragOver}
                 vectorStale={vectorStale}
+                toastMessage={toast ? t(toast.key, toast.vars) : null}
+                toastLevel={toast?.level ?? "info"}
+                onToastClose={() => setToast(null)}
               />
               <footer className="statusbar">
                 <span className="statusbar-text">
@@ -851,14 +843,6 @@ function AppShell({
           />
         ) : null}
       </div>
-
-      {toast ? (
-        <ToastView
-          message={t(toast.key, toast.vars)}
-          level={toast.level}
-          onClose={() => setToast(null)}
-        />
-      ) : null}
 
       {error ? (
         <Modal

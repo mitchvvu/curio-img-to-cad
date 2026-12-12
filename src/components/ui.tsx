@@ -21,21 +21,29 @@ export function Logo({ size = 24 }: { size?: number }) {
       className="logo-mark"
     >
       <defs>
-        <linearGradient id="curio-logo" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#FF9A5A" />
-          <stop offset="1" stopColor="#F2640A" />
+        <linearGradient id="curio-logo-bg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ff8a5c" />
+          <stop offset="0.55" stopColor="#ff6a4a" />
+          <stop offset="1" stopColor="#ff542d" />
         </linearGradient>
       </defs>
-      <rect x="40" y="40" width="944" height="944" rx="210" fill="url(#curio-logo)" />
-      <path
-        d="M238 660 C 330 400, 430 748, 540 470 S 706 356, 792 548"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="74"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="792" cy="548" r="46" fill="#fff" opacity="0.9" />
+      <g transform="translate(20 63.2) scale(2.5089)">
+        <path
+          d="M137.37,34.41L9.69,255.56c-26.1,45.21,6.53,101.73,58.73,101.73h255.36c52.21,0,84.83-56.51,58.73-101.73L254.83,34.41c-26.1-45.21-91.36-45.21-117.46,0Z"
+          fill="url(#curio-logo-bg)"
+        />
+      </g>
+      <g transform="translate(37.2 141.2) scale(0.9)">
+        <path
+          d="M238 660 C 330 400, 430 748, 540 470 S 706 356, 792 548"
+          fill="none"
+          stroke="#fff"
+          strokeWidth="74"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="792" cy="548" r="46" fill="#fff" opacity="0.9" />
+      </g>
     </svg>
   );
 }

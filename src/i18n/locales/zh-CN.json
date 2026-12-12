@@ -1,7 +1,7 @@
 {
   "_meta": { "label": "简体中文", "short": "中文" },
   "app": {
-    "name": "Curio Trace",
+    "name": "Curio LineTrace",
     "tagline": "手写签名矢量化"
   },
   "nav": {
@@ -20,8 +20,7 @@
     "tipsTitle": "处理提示",
     "tipsBody": "背景层使用「划分」混合，可压平纸张阴影与光照不均。",
     "local": "本地离线处理",
-    "localDesc": "图片不会上传到网络",
-    "engineReady": "引擎就绪"
+    "localDesc": "图片不会上传到网络"
   },
   "titlebar": {
     "editor": "编辑器",
@@ -72,7 +71,7 @@
     "blurAutoHint": "自动模式按画面中最粗笔画自动取值，此处仅供查看。",
     "levels": "色阶",
     "levelsHint": "拖动左右两端设置黑场与白场：压暗墨迹、提亮纸张。",
-    "levelsAutoHint": "自动模式读取画面黑白点后，两端各向内收缩 20% 作为最终色阶，此处仅供查看。",
+    "levelsAutoHint": "自动模式读取黑白点后取中点，再上下各 10 作为最终色阶，此处仅供查看。",
     "fill": "笔画填充",
     "fillHint": "先剔除墨迹再模糊，避免粗笔画中心被分色掏空。",
     "invert": "反相笔迹",
@@ -119,19 +118,18 @@
     "width": "宽度",
     "height": "高度",
     "heightPending": "生成矢量后计算",
-    "lineWeight": "线宽",
     "sizeNote": "按路径包围盒缩放，原点位于左下角。轮廓模式同时输出实体填充。",
     "formatTitle": "文件格式",
     "dxf": "DXF",
     "dwg": "DWG",
     "dxfDesc": "开放 CAD 交换格式，几乎任何 CAD / 激光软件都能直接打开。",
-    "dwgDesc": "AutoCAD 原生格式，适合在 AutoCAD 中继续编辑；无需安装 AutoCAD。",
+    "dwgDesc": "AutoCAD 原生格式，适合在 AutoCAD 中继续编辑。",
     "action": "导出 {{format}}",
     "staleNote": "导出前会自动按当前参数重新描摹",
     "openFolder": "打开导出文件夹",
     "lastExport": "最近导出：{{name}}",
-    "dxfNote": "DXF 使用 R2013 / AC1027，单位毫米，可直接导入 CAD。",
-    "dwgNote": "DWG 由内置写入器直接生成（R2013 / AC1027），无需安装 AutoCAD。"
+    "dxfNote": "DXF 使用 R2010 / AC1024，单位毫米，可直接导入 CAD。",
+    "dwgNote": "DWG 由内置写入器直接生成（R2010 / AC1024）。"
   },
   "settings": {
     "title": "设置",

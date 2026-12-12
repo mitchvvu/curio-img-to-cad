@@ -3,7 +3,6 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Check,
   ChevronDown,
-  ChevronRight,
   Globe2,
   Minimize2,
   Minus,
@@ -29,14 +28,12 @@ export function TitleBar({
   lang,
   onLanguageChange,
   onOpenSettings,
-  currentLabel,
 }: {
   dark: boolean;
   onToggleTheme: () => void;
   lang: string;
   onLanguageChange: (code: string) => void;
   onOpenSettings: () => void;
-  currentLabel: string;
 }) {
   const { t } = useI18n();
   const [maximized, setMaximized] = useState(false);
@@ -98,12 +95,6 @@ export function TitleBar({
         <span className="brand-name" data-tauri-drag-region>
           {t("app.name")}
         </span>
-      </div>
-
-      <div className="titlebar-crumbs" data-tauri-drag-region>
-        <span className="crumb-muted">{t("titlebar.editor")}</span>
-        <ChevronRight size={12} className="crumb-sep" />
-        <span className="crumb-current">{currentLabel}</span>
       </div>
 
       <div className="titlebar-spacer" data-tauri-drag-region />

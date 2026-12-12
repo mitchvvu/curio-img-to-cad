@@ -1,13 +1,13 @@
 [package]
-name = "curio-trace"
-version = "1.0.0"
+name = "curio-linetrace"
+version = "0.5.0"
 description = "Signature image cleanup, vector tracing and CAD export"
 authors = ["Curio"]
 edition = "2021"
 rust-version = "1.77"
 
 [lib]
-name = "curio_trace_lib"
+name = "curio_linetrace_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
