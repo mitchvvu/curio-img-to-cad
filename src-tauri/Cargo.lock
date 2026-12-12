@@ -788,7 +788,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "curio-trace"
+name = "curio-linetrace"
 version = "0.5.0"
 dependencies = [
  "acadrust",

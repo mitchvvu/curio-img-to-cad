@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Curio Trace",
+  "productName": "Curio LineTrace",
   "version": "0.5.0",
   "identifier": "com.curio.trace",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Curio Trace",
+        "title": "Curio LineTrace",
         "width": 1240,
         "height": 820,
         "minWidth": 900,

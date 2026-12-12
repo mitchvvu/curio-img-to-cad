@@ -289,6 +289,6 @@ pub fn run() {
             fit_window
         ])
         .run(tauri::generate_context!())
-        .expect("error while running Curio Trace");
+        .expect("error while running Curio LineTrace");
 }
 

@@ -1,7 +1,7 @@
 {
   "_meta": { "label": "English", "short": "EN" },
   "app": {
-    "name": "Curio Trace",
+    "name": "Curio LineTrace",
     "tagline": "Signature image to CAD"
   },
   "nav": {
